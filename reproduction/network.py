@@ -92,15 +92,22 @@ def draw_targets(people, steps, rng):
     return {pid: targets[pid] for pid, _, _ in people}
 
 
-def build_network(people, targets, rng):
-    """R3: [(id_a, id_b, tie_type), ...] in formation order; id_a seeks, id_b is picked."""
+def build_network(people, targets, rng, closure=0.0, order=None):
+    """R3: [(id_a, id_b, tie_type), ...] in formation order; id_a seeks, id_b is picked.
+
+    closure: triadic closure probability (the transitivity extension, ../transitivity). With this
+    probability an agent who already has partners draws among the eligible partners of its
+    partners (ties of any type), if there are any: the rule of TITAN's
+    partnership.network.triadic_closure.prob. At 0 (the paper's rule) no extra random number is
+    drawn, so the networks are unchanged. order: tie types in formation order (default ORDER).
+    """
     ids = [pid for pid, _, _ in people]
     n = len(ids)
     male = np.array([sex == "M" for _, sex, _ in people])
     pwid = np.array([bool(flag) for _, _, flag in people])
     tied = np.zeros((n, n), dtype=bool)  # one tie per pair, across tie types
     edges = []
-    for tie in ORDER:
+    for tie in ORDER if order is None else order:
         target = np.array([targets[pid][tie] for pid in ids], dtype=np.int64)
         if PWID_ONLY[tie]:
             target[~pwid] = 0
@@ -120,6 +127,10 @@ def build_network(people, targets, rng):
                 candidates = np.flatnonzero(eligible)
                 if candidates.size == 0:
                     break
+                if closure > 0 and tied[i].any() and rng.random() < closure:
+                    closing = np.flatnonzero(eligible & tied[tied[i]].any(axis=0))
+                    if closing.size:
+                        candidates = closing
                 j = candidates[rng.integers(candidates.size)]
                 tied[i, j] = tied[j, i] = True
                 degree[i] += 1
@@ -145,12 +156,12 @@ class Network(NamedTuple):
     accepted: bool  # R4
 
 
-def build(rng, steps=None):
+def build(rng, steps=None, closure=0.0, order=None):
     """One run's network (R1-R3) and whether R4 keeps it."""
     steps = load_steps() if steps is None else steps
     people = draw_population(POPULATION, rng)
     targets = draw_targets(people, steps, rng)
-    edges = build_network(people, targets, rng)
+    edges = build_network(people, targets, rng, closure, order)
     return Network(people, targets, edges, accepted(*network_size(edges)))
 
 

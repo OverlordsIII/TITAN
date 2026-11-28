@@ -298,15 +298,21 @@ def _steps():
     return net.load_steps()
 
 
-def network_for(seed):
-    """The run's network and whether the authors' filter keeps it."""
-    return net.build(np.random.default_rng([seed, NETWORK_STREAM]), _steps())
+def network_for(seed, closure=0.0, order=None):
+    """The run's network and whether the authors' filter keeps it.
+
+    closure and order are the transitivity extension's options (network.build_network); the
+    defaults give the reproduction's networks.
+    """
+    return net.build(np.random.default_rng([seed, NETWORK_STREAM]), _steps(), closure, order)
 
 
 def simulate(job):
     """One run on an accepted network: TITAN agents and ties, agent zero, 60 months."""
-    seed, injection_acts, describe = job
-    network = network_for(seed)
+    seed, injection_acts, describe = job[:3]
+    # jobs from ../transitivity add (closure, order) and also record infections by month
+    closure, order = job[3:5] if len(job) > 3 else (0.0, None)
+    network = network_for(seed, closure, order)
     assert network.accepted
     people, edges = network.people, network.edges
     model = make_model(seed, injection_acts)
@@ -345,6 +351,7 @@ def simulate(job):
 
     assert len(HIV.agents) == 0
     alert_month = treated_major = diagnosed_major = 0
+    curve = []
     with TemporaryDirectory() as directory:
         while model.time < MONTHS:
             diagnosed = sum(a.hiv.dx for a in HIV.agents)
@@ -356,6 +363,7 @@ def simulate(job):
             model.step(directory)
             model.reset_trackers()
             infected = len(HIV.agents)
+            curve.append(infected)
             treated_major += sum(a.haart.active for a in HIV.agents) > infected / 2
             diagnosed_major += sum(a.hiv.dx for a in HIV.agents) > infected / 2
     ii = model.agent_zero.id
@@ -376,16 +384,20 @@ def simulate(job):
                **initial_case_row(graph.subgraph(main).copy(), ii, edges, people[ii][1]),
                diagnosed=sum(a.hiv.dx for a in HIV.agents), alert_month=alert_month,
                on_art=sum(a.haart.active for a in pop.all_agents))
+    if len(job) > 3:
+        row.update(closure=closure, order="-".join(order or net.ORDER),
+                   **{f"m{month:02d}": cases for month, cases in enumerate(curve, 1)})
     return row
 
 
-def accepted_seeds(start, count):
+def accepted_seeds(start, count, closure=0.0, order=None):
     """The first `count` seeds from `start` whose networks pass the filter, and the pass rate."""
     seeds, tried = [], 0
     with ProcessPoolExecutor(min(16, os.cpu_count() or 1), mp_context=multiprocessing.get_context("spawn")) as pool:
         while len(seeds) < count:
             block = list(range(start + tried, start + tried + 2 * (count - len(seeds)) + 16))
-            for s, ok in zip(block, pool.map(_passes, block, chunksize=16)):
+            jobs = [(s, closure, order) for s in block]
+            for s, ok in zip(block, pool.map(_passes, jobs, chunksize=16)):
                 tried += 1
                 if ok:
                     seeds.append(s)
@@ -394,8 +406,9 @@ def accepted_seeds(start, count):
     return seeds, count / tried
 
 
-def _passes(seed):
-    return network_for(seed).accepted
+def _passes(job):
+    seed, closure, order = job
+    return network_for(seed, closure, order).accepted
 
 
 # ---------------------------------------------------------------- calibration
@@ -433,19 +446,25 @@ def main():
     parser.add_argument("--workers", type=int, default=min(16, os.cpu_count() or 1))
     parser.add_argument("--acts", type=float, help="skip calibration and use this value")
     parser.add_argument("--out", type=Path, default=HERE / "output")
+    parser.add_argument("--closure", type=float, default=0.0,
+                        help="triadic closure probability (transitivity extension)")
+    parser.add_argument("--order", help="tie types in formation order, e.g. Sex,SexInj,Inj")
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     _quiet()
     os.environ["PYTHONHASHSEED"] = "0"  # inherited by the spawned workers
     os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
     os.environ.setdefault("OMP_NUM_THREADS", "1")
-    calibration_seeds, calibration_rate = accepted_seeds(CALIBRATION_SEED, args.calibration_runs)
-    seeds, pass_rate = accepted_seeds(EVALUATION_SEED, args.runs)
+    order = tuple(args.order.split(",")) if args.order else None
+    extra = () if args.closure == 0 and order is None else (args.closure, order)
+    calibration_seeds, calibration_rate = accepted_seeds(CALIBRATION_SEED, args.calibration_runs,
+                                                         args.closure, order)
+    seeds, pass_rate = accepted_seeds(EVALUATION_SEED, args.runs, args.closure, order)
     print(f"Filter pass rate {pass_rate:.3f} (authors 1163/2000 = 0.582)", flush=True)
     context = multiprocessing.get_context("spawn")
     with ProcessPoolExecutor(args.workers, mp_context=context, initializer=_quiet) as pool:
         def cases_at(acts):
-            jobs = [(s, acts, False) for s in calibration_seeds]
+            jobs = [(s, acts, False, *extra) for s in calibration_seeds]
             return [r["cases_including_initial"] for r in pool.map(simulate, jobs, chunksize=4)]
 
         calibration = []
@@ -481,7 +500,7 @@ def main():
             print(f"Calibration selected {chosen}", flush=True)
         else:
             acts = args.acts
-        jobs = [(s, acts, True) for s in seeds]
+        jobs = [(s, acts, True, *extra) for s in seeds]
         runs = list(pool.map(simulate, jobs, chunksize=4))
     final = summarize(acts, [r["cases_including_initial"] for r in runs], 0)
     print(f"Evaluation {final}", flush=True)

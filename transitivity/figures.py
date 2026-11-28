@@ -48,6 +48,7 @@ plt.rcParams.update(
         "legend.frameon": False,
         "legend.fontsize": 8,
         "svg.fonttype": "none",
+        "svg.hashsalt": "transitivity",  # stable element ids, so reruns give identical files
     }
 )
 
@@ -87,24 +88,39 @@ def bootstrap(values, statistic, n=2000, seed=0):
 
 
 # ---------------------------------------------------------------- network figures
-def figure_measures(networks, table2):
-    grouped = networks.groupby("closure_prob")
-    p = np.array(sorted(networks.closure_prob.unique()))
-    fig, axes = plt.subplots(3, 3, figsize=(8.6, 6.6), layout="constrained")
-    for ax, (column, (title, fmt, _)) in zip(axes.flat, MEASURES.items()):
-        mean = grouped[column].mean().loc[p]
-        low, high = (
-            grouped[column].quantile(0.025).loc[p],
-            grouped[column].quantile(0.975).loc[p],
-        )
-        ax.fill_between(
-            p, low, high, color=BLUE, alpha=0.1, linewidth=0, label="95% of networks"
-        )
-        ax.plot(p, mean, color=BLUE, label="Mean of 1,000 networks")
+def figure_measures(
+    networks, table2, name="network_measures.svg", series=None, columns=None
+):
+    """Measures against the closure probability; series: [(label, networks, colour)]."""
+    series = series or [("Mean of 1,000 networks", networks, BLUE)]
+    columns = columns or list(MEASURES)
+    ncols = len(columns) if len(columns) <= 4 else 3
+    nrows = -(-len(columns) // ncols)
+    size = (8.6, 2.2 * nrows) if ncols == 3 else (2.35 * ncols, 2.7 * nrows)
+    fig, axes = plt.subplots(
+        nrows, ncols, figsize=size, layout="constrained", squeeze=False
+    )
+    for ax, column in zip(axes.flat, columns):
+        title, fmt, _ = MEASURES[column]
+        first = None
+        for label, frame, color in series:
+            grouped = frame.groupby("closure_prob")
+            p = np.array(sorted(frame.closure_prob.unique()))
+            mean = grouped[column].mean().loc[p]
+            low, high = (
+                grouped[column].quantile(0.025).loc[p],
+                grouped[column].quantile(0.975).loc[p],
+            )
+            band = "95% of networks" if len(series) == 1 else None
+            ax.fill_between(
+                p, low, high, color=color, alpha=0.1, linewidth=0, label=band
+            )
+            ax.plot(p, mean, color=color, label=label)
+            first = mean if first is None else first
         observed = float(table2.loc[column, "observed"])
         ax.axhline(observed, color=INK2, linewidth=0.9)
         # label at the left end, on the side of the line away from the curve there
-        below = mean.iloc[0] > observed
+        below = first.iloc[0] > observed
         ax.annotate(
             f"observed {fmt.format(observed)}",
             (0.0, observed),
@@ -129,12 +145,12 @@ def figure_measures(networks, table2):
         ax.set_xticks([0, 0.25, 0.5, 0.75, 1])
         ax.set_xticklabels(["0", ".25", ".5", ".75", "1"])
         ax.margins(x=0.03)
-    handles, labels = axes[0, 0].get_legend_handles_labels()
+    handles, labels = axes.flat[0].get_legend_handles_labels()
     handles.append(matplotlib.lines.Line2D([], [], color=INK2, linewidth=0.9))
     labels.append("Observed network")
     fig.legend(handles, labels, loc="outside upper center", ncol=4, fontsize=8)
     fig.supxlabel("Triadic closure probability", color=INK2, fontsize=8.5)
-    save(fig, "network_measures.svg")
+    save(fig, name)
 
 
 def figure_degrees(degrees):
@@ -178,7 +194,11 @@ def condition(outbreaks, p, label):
     return outbreaks[(outbreaks.closure_prob == p) & (outbreaks.condition == label)]
 
 
-def figure_sizes(outbreaks):
+def figure_sizes(
+    outbreaks,
+    name="outbreak_sizes.svg",
+    left_title="No closure, calibrated to the paper's median",
+):
     s7 = pd.read_csv(DATA / "figure_s7.csv")
     width = (s7.right - s7.left).mean()
     top = max(outbreaks.cases.max(), s7.right.iloc[-1])
@@ -205,16 +225,16 @@ def figure_sizes(outbreaks):
             ax.stairs(
                 counts * 1000 / counts.sum(), edges, color=color, lw=1.5, label=label
             )
-    axes[0].set_title("No closure, calibrated to the paper's median")
+    axes[0].set_title(left_title)
     axes[1].set_title("With full triadic closure")
     for ax in axes:
         ax.set_xlabel("Cumulative infections over five years")
         ax.legend(loc="upper left")
     axes[0].set_ylabel("Runs per 1,000")
-    save(fig, "outbreak_sizes.svg")
+    save(fig, name)
 
 
-def figure_curves(outbreaks):
+def figure_curves(outbreaks, name="epidemic_curves.svg"):
     months = [f"m{m:02d}" for m in range(1, 61)]
     x = np.arange(0, 61)
     fig, axes = plt.subplots(
@@ -237,10 +257,10 @@ def figure_curves(outbreaks):
         ax.set_xticks(range(0, 61, 12))
     axes[0].set_ylabel("Cumulative infections (median, IQR)")
     axes[0].legend(loc="upper left")
-    save(fig, "epidemic_curves.svg")
+    save(fig, name)
 
 
-def figure_dose(outbreaks, networks):
+def figure_dose(outbreaks, networks, name="closure_and_outbreaks.svg"):
     runs = outbreaks[outbreaks.condition == "baseline acts"]
     p = np.array(sorted(runs.closure_prob.unique()))
     transitivity = runs.groupby("closure_prob").transitivity.mean()
@@ -296,7 +316,7 @@ def figure_dose(outbreaks, networks):
     fig.supxlabel(
         "Triadic closure probability (mean transitivity)", color=INK2, fontsize=8.5
     )
-    save(fig, "closure_and_outbreaks.svg")
+    save(fig, name)
 
 
 # ---------------------------------------------------------------- tables

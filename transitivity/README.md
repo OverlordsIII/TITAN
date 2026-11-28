@@ -2,7 +2,7 @@
 
 Course-project extension of Singleton et al. (2021), *Network structure and rapid HIV transmission among people who inject drugs: A simulation-based analysis*, Epidemics 34:100426 ([paper](https://doi.org/10.1016/j.epidem.2020.100426)). Task from the project plan: *form more closed triangles, to match the transitivity of the observed network*.
 
-Branch `junyeji/transitivity`, started from `main` and independent of the reproduction (`junyeji/reproduction`). It adds one option to TITAN and an analysis in this folder; the two branches touch no common files.
+Branch `junyeji/transitivity` started from `main`, independent of the reproduction (`junyeji/reproduction`): it adds one option to TITAN and an analysis in this folder. Branch `junyeji/transitivity-reproduction` merges both and repeats the analysis in the reproduction's model ([section 3](#3-in-the-reproductions-model)).
 
 ## The question
 
@@ -28,7 +28,7 @@ Targets and eligibility rules are untouched, so agents end up with the same numb
 
 ## Results
 
-**Summary.** Without closure, the networks reproduce the paper's Table 2 (transitivity 0.026 against the paper's 0.025). With full closure, transitivity is 0.155 (95% of networks 0.113–0.203), so the observed 0.166 falls inside the simulated range. On the way, mean distance and betweenness reach their observed values, and degree distributions and network size do not change. With the same transmission, the more clustered networks give smaller outbreaks (median 129 against 154) whose growth comes earlier. Matching the paper's outbreak size with realistic clustering takes 11% more injection per partnership.
+**Summary.** Without closure, the networks reproduce the paper's Table 2 (transitivity 0.026 against the paper's 0.025). With full closure, transitivity is 0.155 (95% of networks 0.113–0.203), so the observed 0.166 falls inside the simulated range. On the way, mean distance and betweenness reach their observed values, and degree distributions and network size do not change. With the same transmission, the more clustered networks give smaller outbreaks (median 129 against 154) whose growth comes earlier. Matching the paper's outbreak size with realistic clustering takes 11% more injection per partnership. The reproduction's model gives the same picture (section 3): 16–26% more injection, earlier growth, and in addition the paper's outbreak-size distribution (Figure S7) and its Figure 3 associations can no longer be reproduced once the networks are as clustered as the observed one.
 
 ### 1. Networks: closure reaches the observed transitivity
 
@@ -97,16 +97,49 @@ Injection acts are calibrated to the paper's median outbreak (156 infections): 3
 
 ![Cumulative infections by month](output/figures/epidemic_curves.svg)
 
+### 3. In the reproduction's model
+
+Sections 1–2 use this folder's own model. Here the same closure rule runs inside the reproduction (`junyeji/reproduction`), whose networks and outbreaks match every published result of the paper but one. Its network rules, its outbreak model (per-person injection frequency, the 2019–2020 transmission rules) and its Figure S7 calibration are unchanged ([`reproduction_model.py`](reproduction_model.py), output in [`output/reproduction_model/`](output/reproduction_model/summary.md)). Without closure, the rerun equals the reproduction's committed 1,000 runs column for column.
+
+**Networks.** With the reproduction's order (injection ties first), full closure raises transitivity from 0.025 to 0.155 (95% of networks 0.122–0.196; 28% reach 0.166), as in section 1. With injection ties last, as in this folder's model, closure **0.94** gives the observed mean, 0.166 (95% of networks 0.126–0.208). Mean distance rises from 3.61 to 4.22 (full closure) or 4.40 (closure 0.94), against 4.1 observed. Betweenness rises from 0.0063 to 0.0079 or 0.0083 (0.008 observed), and diameter from 7.7 to 10.2 or 11.0 (9 observed). Network size, ties, density and centralization stay the same.
+
+![Table 2 measures in the reproduction's networks](output/reproduction_model/figures/network_measures.svg)
+
+**Outbreaks.** The comparison in section 2 holds. The reproduction adds a finding: with realistic clustering it can no longer reproduce the paper's outbreak-size distribution or its Figure 3 associations.
+
+| Condition (1,000 runs each) | Closure | Injection acts | Transitivity | Median infections (95% CI) | < 20 infections | Mean of runs ≥ 20 | Figure S7 test p | Published results reproduced* |
+|---|---|---|---|---|---|---|---|---|
+| No closure (the reproduction) | 0 | 3.64 | 0.025 | 158 (148–164) | 21.7% | 166.7 | 0.13 | 20/21 |
+| Full closure, same acts | 1 | 3.64 | 0.155 | 127 (117–134) | 22.2% | 140.7 | < 0.001 | 10/21 |
+| Full closure, recalibrated to Figure S7 | 1 | 4.23 | 0.155 | 164 (156–170) | 19.5% | 166.8 | 0.001 | 12/21 |
+| Injection ties last, no closure | 0 | 3.64 | 0.025 | 158 (146–164) | 21.8% | 164.2 | 0.31 | 20/21 |
+| Injection ties last, closure 0.94, same acts | 0.94 | 3.64 | 0.165 | 115 (108–122) | 25.3% | 134.6 | < 0.001 | 10/21 |
+| Injection ties last, closure 0.94, recalibrated | 0.94 | 4.60 | 0.165 | 168 (163–174) | 18.2% | 171.7 | < 0.001 | 10/21 |
+
+*\*Verdicts of the reproduction's `compare.py`: the 8 outbreak statistics of Section 3.2, the Figure S7 histogram, and the 12 regression slopes of Figures 3–4. Closure 0.25–0.75 and the paired tests are in [`output/reproduction_model/summary.md`](output/reproduction_model/summary.md).*
+
+![Outbreak sizes in the reproduction's model](output/reproduction_model/figures/outbreak_sizes.svg)
+
+![Outbreaks against the closure probability in the reproduction's model](output/reproduction_model/figures/closure_and_outbreaks.svg)
+
+- **Clustering shrinks outbreaks with the same transmission.** At the reproduction's calibrated 3.64 injection acts per partnership-month, the median falls from 158 to 127 with full closure. Paired on the same people and targets, that is 21.5 fewer infections per run (95% CI 15.7–27.5). With injection ties last at the matched closure, the median falls to 115 (28.1 fewer, 22.6–33.7). Early die-outs barely move (22% of runs, 25% at the matched closure); the established outbreaks are smaller (mean 167 → 141 and 135).
+- **Recalibrating takes 16–26% more injection.** Fitting Figure S7 again, the reproduction's calibration picks 4.23 acts with full closure and 4.60 with the matched closure, against 3.64.
+- **But no injection rate reproduces Figure S7 with realistic clustering.** The best fit to the published histogram is about twice as far off as without closure: χ² 124–131 on the calibration grid against 56. The two-sample test rejects (p ≤ 0.001). Clustered outbreaks die out early less often (18–20% of runs below 20 infections, against the paper's 23%) and bunch more tightly (SD 80–82 against 87). The paper's outbreak distribution fits networks with its own low clustering.
+- **Figure 3's associations depend on the low clustering.** Across the recalibrated clustered runs, the published slopes of infections on betweenness, distance, diameter and transitivity are not reproduced (|z| = 3–15). The transitivity slope even changes sign (−344 and −722, against the published +1,700): once clustering varies around realistic values, more clustered networks have fewer infections.
+- **Clustered outbreaks grow earlier.** At the same final size (recalibrated acts), the median outbreak has 35 (full closure) or 46 (matched) infections by month 24, against 23–24 without closure. The tenth diagnosis comes at month 21 or 20 instead of 24, and outbreaks of 20 or more have reached 35% or 39% of their final count by month 24, against 25–26%.
+
+![Cumulative infections by month in the reproduction's model](output/reproduction_model/figures/epidemic_curves.svg)
+
 ### Limitations
 
 - **Full closure, not a fitted probability.** Mean transitivity 0.166 is just out of reach (0.155 at full closure), although the observed value is well inside the simulated range. Distance and betweenness fit best at 0.8–0.9 and diameter at about 0.65, so no single probability matches every measure. Real clustering also comes from shared settings, such as people who inject together in groups, which closing one triangle at a time does not capture.
-- **Outbreak model.** This is plain TITAN with the paper's stated values, calibrated to the median only. It has fewer early die-outs than the paper (10% of runs below 20 infections, against 23%), and its large outbreaks peak lower (about 170 against 200; left panel of the outbreak-size figure), because every partnership injects at the same rate. The reproduction branch, which adds per-person injection frequency and the 2019–2020 transmission rules, matches both. The closure comparisons here are within this model; repeating them in the reproduction's outbreak model is the next step.
+- **Outbreak model.** This is plain TITAN with the paper's stated values, calibrated to the median only. It has fewer early die-outs than the paper (10% of runs below 20 infections, against 23%), and its large outbreaks peak lower (about 170 against 200; left panel of the outbreak-size figure), because every partnership injects at the same rate. The reproduction branch, which adds per-person injection frequency and the 2019–2020 transmission rules, matches both. Section 3 repeats the comparison in the reproduction's model, with the same conclusions.
 - **Closure rule.** Partners of partners are drawn uniformly. Other rules, such as weighting by the number of shared partners, are not explored here.
 - **Static network** over five years, as in the paper.
 
 ## How this fits with the other pieces
 
-- **Reproduction** (`junyeji/reproduction`). Its `network.py` picks partners itself with numpy, not through TITAN, so the new parameter does not reach it on its own. The same rule takes a few lines there: with probability *p*, if the seeking agent has partners and some eligible agents are partners of its partners, draw only among those. After merging, the outbreak comparison should be repeated in the reproduction's outbreak model (see Limitations). Without closure, this folder's networks already match the paper's Table 2 using only the published step functions plus the sexual-tie rule above.
+- **Reproduction** (`junyeji/reproduction`). Its `network.py` picks partners itself with numpy, not through TITAN, so on the combined branch it has the same rule as an option (`closure`, `order`; `simulate.py --closure --order`), and `reproduction_model.py` repeats the analysis there (section 3). With the defaults its networks and runs are unchanged.
 - **Forming new edges during the simulation** (Richard, Cameron). If that runs through TITAN's own partnering (`static_network: false`), `partnership.network.triadic_closure.prob` applies to the new ties too.
 
 ## Run
@@ -126,10 +159,14 @@ python figures.py
 ```
 
 ```bash
-python -m pytest test_analysis.py
+python reproduction_model.py all --workers 16
 ```
 
-`experiment.py all` takes about 10 minutes on 16 cores (networks 1 minute, sensitivity 1 minute, outbreaks about 8). Results are deterministic for a given seed. `figures.py` writes `output/figures/*.svg` and `*.png` and `output/summary.md`. TITAN's own tests run from the repository root with `python -m pytest`.
+```bash
+python -m pytest test_analysis.py test_reproduction_model.py
+```
+
+`experiment.py all` takes about 10 minutes on 16 cores (networks 1 minute, sensitivity 1 minute, outbreaks about 8) and `reproduction_model.py all` about 30 (it runs `../reproduction/simulate.py` and `compare.py` for each condition, with the reproduction's own requirements). Results are deterministic for a given seed. `figures.py` writes `output/figures/*.svg` and `*.png` and `output/summary.md`; `reproduction_model.py` writes everything under `output/reproduction_model/`. TITAN's own tests run from the repository root with `python -m pytest`.
 
 ## Files
 
@@ -139,7 +176,8 @@ python -m pytest test_analysis.py
 | `metrics.py` | Table 2 measures (Supplemental Table S1 definitions) |
 | `experiment.py` | Closure sweep, sensitivity, calibration and outbreaks |
 | `figures.py` | Figures and `output/summary.md` |
-| `test_analysis.py` | Network rules, determinism, measures |
+| `reproduction_model.py` | The same analysis in the reproduction's model (section 3) |
+| `test_analysis.py`, `test_reproduction_model.py` | Network rules, determinism, measures; closure in the reproduction's networks |
 | `params/scott_reduced.yml` | TITAN parameters on top of the Scott County setting |
 | `data/` | Published values: step functions (Figures S1–S3), Table 2, Figure S7 ([`data/README.md`](data/README.md)) |
 | `output/networks.csv` | Table 2 measures of 1,000 networks per closure probability (0, 0.1, …, 1) |
@@ -148,3 +186,4 @@ python -m pytest test_analysis.py
 | `output/calibration.csv` | Injection-act calibration (1,000 runs per value) |
 | `output/outbreaks.csv` | 6,000 outbreaks: network measures, initial infection, cumulative infections by month |
 | `output/summary.md`, `output/figures/` | All tables and figures |
+| `output/reproduction_model/` | Section 3: networks, the runs and `compare.py` output of each condition (`runs/`), `summary.md`, `figures/` |

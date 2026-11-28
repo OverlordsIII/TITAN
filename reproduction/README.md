@@ -23,6 +23,8 @@ python compare.py                                   # output/comparison/*.csv
 
 `simulate.py` imports `titan` from this repository. Results are deterministic for a given seed.
 
+`network.build_network(..., closure, order)` and `simulate.py --closure P --order Sex,SexInj,Inj` add the triadic closure of the transitivity extension ([`../transitivity`](../transitivity), `reproduction_model.py`). With the defaults (no closure, injection ties first) the networks and runs are the ones reported here, unchanged.
+
 ## Files
 
 | File | Contents |
