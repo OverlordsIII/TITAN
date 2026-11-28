@@ -22,7 +22,7 @@ def select_partner(
     bond_type: str,
 ) -> Optional["agent.Agent"]:
     """
-    Get a partner for the agent.
+    Get a partner for the agent: a random eligible agent.  With probability `params.partnership.network.triadic_closure.prob`, an agent who has partners only considers the eligible partners of its partners (if there are any), closing a triangle.  Assortative mixing, if enabled, then applies to the agents considered.
 
     args:
         agent : agent in need of a partner
@@ -52,6 +52,14 @@ def select_partner(
     if not eligible:
         return None
 
+    # triadic closure: only consider partners of partners if any are eligible.
+    # No random draw when disabled, so runs without closure are unchanged.
+    closure_prob = params.partnership.network.triadic_closure.prob
+    if closure_prob > 0 and agent.has_partners() and rand_gen.random() < closure_prob:
+        closing = eligible & get_partners_of_partners(agent)
+        if closing:
+            eligible = closing
+
     if params.features.assort_mix:
         match_fns = get_match_fns(
             params.assort_mix.values(), agent, bond_type, rand_gen
@@ -64,6 +72,25 @@ def select_partner(
             return None
 
     return utils.safe_random_choice(eligible, rand_gen)
+
+
+def get_partners_of_partners(agent: "agent.Agent") -> Set["agent.Agent"]:
+    """
+    Get the agents two steps away from an agent: partners of its partners (of any bond type) who are not its partners already.
+
+    args:
+        agent: agent whose partners' partners are wanted
+
+    returns:
+        set of agents a new partnership with whom would close a triangle
+    """
+    partners = agent.get_partners()
+    partners_of_partners = {
+        other for partner in partners for other in partner.get_partners()
+    }
+    partners_of_partners -= partners
+    partners_of_partners.discard(agent)
+    return partners_of_partners
 
 
 # does an agent match the criteria of the randomly chosen assort values?

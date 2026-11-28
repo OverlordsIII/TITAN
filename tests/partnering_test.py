@@ -1,3 +1,5 @@
+import random
+
 import pytest
 import os
 
@@ -1024,3 +1026,150 @@ def test_sex_possible(params):
     with pytest.raises(ValueError, match=r"Invalid .*_sex_type.*"):
         sex_possible("HM", "XYZ", sex_types)
         sex_possible("XYZ", "HM", sex_types)
+
+
+class RecordingRandom(FakeRandom):
+    """FakeRandom that counts calls to random() (its choices() does not call it)"""
+
+    def __init__(self, num: float):
+        super().__init__(num)
+        self.random_calls = 0
+
+    def random(self):
+        self.random_calls += 1
+        return self.num
+
+
+def closure_population(make_population, make_agent, n, drug_type="None"):
+    """A population of n MSM agents who can each take on Sex partners"""
+    pop = make_population()
+    agents = [make_agent(SO="MSM", DU=drug_type) for _ in range(n)]
+    for a in agents:
+        a.target_partners["Sex"] = 10
+        pop.add_agent(a)
+    return pop, agents
+
+
+def pick(pop, agent, params, rand_gen, bond_type="Sex", partnerable=None):
+    if partnerable is None:
+        partnerable = pop.all_agents.members
+    return select_partner(
+        agent,
+        partnerable,
+        pop.sex_partners,
+        pop.pwid_agents,
+        params,
+        rand_gen,
+        bond_type,
+    )
+
+
+@pytest.mark.unit
+def test_get_partners_of_partners(make_agent):
+    a, b, c, d, e = [make_agent() for _ in range(5)]
+    Relationship(a, b, 10, "Sex")
+    Relationship(b, c, 10, "Inj")
+    Relationship(b, d, 10, "Sex")
+    Relationship(c, e, 10, "Sex")
+    Relationship(a, d, 10, "Social")
+
+    assert get_partners_of_partners(a) == {c}  # d is already a's partner
+    assert get_partners_of_partners(b) == {e}
+    assert get_partners_of_partners(e) == {b}
+    assert get_partners_of_partners(make_agent()) == set()
+
+
+@pytest.mark.unit
+def test_select_partner_triadic_closure(make_population, make_agent, params):
+    pop, (a, b, c, d, e) = closure_population(make_population, make_agent, 5)
+    pop.add_relationship(Relationship(a, b, 10, "Sex"))
+    pop.add_relationship(Relationship(b, c, 10, "Sex"))
+    rand_gen = random.Random(0)
+
+    assert params.partnership.network.triadic_closure.prob == 0  # off by default
+    chosen = {pick(pop, a, params, rand_gen) for _ in range(100)}
+    assert chosen == {c, d, e}
+
+    params.partnership.network.triadic_closure.prob = 1.0
+    chosen = {pick(pop, a, params, rand_gen) for _ in range(100)}
+    assert chosen == {c}  # closes the triangle a-b-c
+
+    params.partnership.network.triadic_closure.prob = 0.5
+    chosen = [pick(pop, a, params, rand_gen) for _ in range(600)]
+    assert set(chosen) == {c, d, e}
+    # c with probability 0.5 + 0.5 / 3
+    assert 0.6 < chosen.count(c) / len(chosen) < 0.73
+
+
+@pytest.mark.unit
+def test_select_partner_triadic_closure_none_eligible(
+    make_population, make_agent, params
+):
+    pop, (a, b, c, d, e) = closure_population(make_population, make_agent, 5)
+    pop.add_relationship(Relationship(a, b, 10, "Sex"))
+    pop.add_relationship(Relationship(b, c, 10, "Sex"))
+    params.partnership.network.triadic_closure.prob = 1.0
+    rand_gen = random.Random(0)
+
+    # c can't take on another partner: a partners as usual
+    partnerable = pop.all_agents.members - {c}
+    chosen = {
+        pick(pop, a, params, rand_gen, partnerable=partnerable) for _ in range(50)
+    }
+    assert chosen == {d, e}
+
+    # c doesn't inject: not a partner of partner for an injection bond
+    for agent in (a, b, d, e):
+        agent.drug_type = "Inj"
+        pop.pwid_agents.add_agent(agent)
+    chosen = {pick(pop, a, params, rand_gen, bond_type="Inj") for _ in range(50)}
+    assert chosen == {d, e}
+
+    # no eligible agents at all
+    assert pick(pop, a, params, rand_gen, partnerable={b}) is None
+
+
+@pytest.mark.unit
+def test_select_partner_triadic_closure_any_bond_type(
+    make_population, make_agent, params
+):
+    pop, (a, b, c, d, e) = closure_population(
+        make_population, make_agent, 5, drug_type="Inj"
+    )
+    pop.add_relationship(Relationship(a, b, 10, "Inj"))
+    pop.add_relationship(Relationship(b, c, 10, "Sex"))
+    params.partnership.network.triadic_closure.prob = 1.0
+    rand_gen = random.Random(0)
+
+    # a's injection partner's sex partner closes the triangle
+    chosen = {pick(pop, a, params, rand_gen) for _ in range(50)}
+    assert chosen == {c}
+    chosen = {pick(pop, c, params, rand_gen, bond_type="Inj") for _ in range(50)}
+    assert chosen == {a}
+
+
+@pytest.mark.unit
+def test_select_partner_triadic_closure_random_draws(
+    make_population, make_agent, params
+):
+    pop, (a, b, c, d, e) = closure_population(make_population, make_agent, 5)
+
+    # disabled: no draw
+    rand_gen = RecordingRandom(0.9)
+    assert pick(pop, a, params, rand_gen) in {b, c, d, e}
+    assert rand_gen.random_calls == 0
+
+    # enabled, but the agent has no partners: no draw
+    params.partnership.network.triadic_closure.prob = 0.5
+    assert pick(pop, a, params, rand_gen) in {b, c, d, e}
+    assert rand_gen.random_calls == 0
+
+    # enabled and the agent has partners: one draw (0.9 >= 0.5, so no closure)
+    pop.add_relationship(Relationship(a, b, 10, "Sex"))
+    pop.add_relationship(Relationship(b, c, 10, "Sex"))
+    params.partnership.network.triadic_closure.prob = 0.0
+    assert pick(pop, a, params, rand_gen) in {c, d, e}
+    assert rand_gen.random_calls == 0
+    params.partnership.network.triadic_closure.prob = 0.5
+    assert pick(pop, a, params, rand_gen) in {c, d, e}
+    assert rand_gen.random_calls == 1

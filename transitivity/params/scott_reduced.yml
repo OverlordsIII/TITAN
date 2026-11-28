@@ -1,0 +1,97 @@
+# Overlay on TITAN's Scott County setting (titan/settings/scott) for the contact-tracing
+# population of Singleton et al. (2021): 440 people, 60 months on a static network.
+# network.py creates the agents and their ties itself (TITAN starts with no agents).
+# Values marked [paper] are stated in the paper or its supplement; everything not set here is
+# the Scott County setting's.
+
+model:
+  num_pop: 440 # [paper]
+  time:
+    num_steps: 60 # [paper] five years
+    burn_steps: 0
+    steps_per_year: 12
+  network:
+    enable: true
+
+outputs:
+  reports: []
+  logging:
+    level: ERROR
+
+features:
+  static_network: true # [paper] ties last the whole run
+  agent_zero: true
+  haart: true
+  exit_enter: false # nobody leaves or enters the network
+  syringe_services: false
+  partner_tracing: false
+  timeline_scaling: false
+  assort_mix: false # partners follow the supplement's eligibility rules only
+
+agent_zero: # [paper] one initial infection; Figure 4a: it has 8-55 partners
+  num_partners: 8
+  interaction_type: injection
+  start_time: 1
+  fallback: false
+
+partnership:
+  network:
+    triadic_closure:
+      prob: 0.0 # set per run by network.py
+  sex:
+    frequency: # [paper] 13 condomless sex acts per partnership per month
+      Sex: &condomless_acts
+        type: distribution
+        distribution:
+          dist_type: poisson
+          vars:
+            1:
+              value: 13.0
+              value_type: float
+      SexInj: *condomless_acts
+
+demographics:
+  white:
+    sex_type:
+      HM:
+        ppl: 0.577 # [paper]
+        safe_sex: &no_condoms
+          Sex:
+            prob: 0.0
+          Inj:
+            prob: 0.0
+          SexInj:
+            prob: 0.0
+        injection: &injection
+          unsafe_prob: 0.34 # [paper] share of injection acts with a shared syringe
+          num_acts: 5.0 # per partnership per month; calibrated by experiment.py
+        drug_type:
+          Inj:
+            ppl: 0.847 # [paper]
+            hiv: &no_hiv
+              init: 0.0 # [paper] nobody infected at the start
+              dx:
+                prob: 0.017 # [paper] 1.7% tested per month (7.3% after 10 diagnoses: experiment.py)
+                init: 0.0
+            haart:
+              cap: 0.41 # base model: share of diagnosed men on ART
+          None:
+            ppl: 0.153
+            hiv: *no_hiv
+            haart:
+              cap: 0.41
+      HF:
+        ppl: 0.423 # [paper]
+        safe_sex: *no_condoms
+        injection: *injection
+        drug_type:
+          Inj:
+            ppl: 0.847
+            hiv: *no_hiv
+            haart:
+              cap: 0.47 # base model: share of diagnosed women on ART
+          None:
+            ppl: 0.153
+            hiv: *no_hiv
+            haart:
+              cap: 0.47
