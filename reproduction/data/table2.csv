@@ -1,0 +1,10 @@
+metric,observed,mean,sd,minimum,maximum,published_abs_z
+components,4,4.1,2.3,1,16,0.02
+main_size,411,413.7,8.2,380,431,0.33
+density,0.011,0.011,0.0006,0.009,0.014,0.58
+betweenness,0.008,0.006,0.0002,0.005,0.007,5.45
+distance,4.1,3.6,0.1,3.3,3.9,5.11
+diameter,9,7.7,0.61,7,10,2.19
+centralization,0.126,0.110,0.013,0.047,0.140,1.22
+two_core,0.192,0.205,0.025,0.124,0.286,0.51
+transitivity,0.166,0.025,0.004,0.014,0.039,35.7

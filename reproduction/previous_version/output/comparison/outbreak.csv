@@ -1,0 +1,11 @@
+engine,statistic,published,simulated,error,verdict
+main,mean,176.0,125.416,0.28740909090909095,not reproduced
+main,median,156.0,168.0,0.07692307692307687,calibration target
+main,sd,87.4,90.17400010143885,0.031739131595410086,reproduced
+main,minimum,1.0,1.0,0.0,reproduced
+main,maximum,273.0,254.0,0.06959706959706957,reproduced
+main,below_20_share,0.231,0.296,0.06499999999999997,partial
+main,mean_of_runs_20_plus,165.0,177.11789772727272,0.07344180440771342,reproduced
+main,majority_treated_time_below_20,0.467,0.3756756756756756,0.09132432432432441,partial
+main,majority_treated_time_20_plus,0.029,0.29635416666666664,0.2673541666666666,not reproduced
+main,figure_s7_distance,0.0,0.05456963054435441,,lower is closer

@@ -1,0 +1,16 @@
+# TITAN's own dependencies (titan is imported from ../titan)
+nanoid==2.0.0
+oyaml==1.0
+paraml==0.1.1
+networkx==2.8.8
+numpy==1.26.4
+# reproduction
+scipy==1.13.1
+pandas==2.2.3
+matplotlib==3.9.4
+PyYAML==6.0.4
+jupyterlab==4.6.6
+ipykernel==7.4.0
+nbclient==0.11.0
+nbformat==5.11.1
+nbconvert==7.17.2

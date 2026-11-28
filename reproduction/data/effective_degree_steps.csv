@@ -1,0 +1,20 @@
+figure,tie_type,low,high,published,effective,basis
+S1,Inj,0,0,0.097,0.0972222,observed 35/360 PWID (Figure S1 prints 3 decimals)
+S1,Inj,1,1,0.331,0.3305556,observed 119/360
+S1,Inj,2,2,0.172,0.1722222,observed 62/360
+S1,Inj,3,4,0.147,0.1472222,observed 53/360
+S1,Inj,5,7,0.108,0.1083333,observed 39/360
+S1,Inj,8,9,0.042,0.0416667,observed 15/360
+S1,Inj,10,15,0.061,0.0611111,observed 22/360
+S1,Inj,16,25,0.025,0.0250000,observed 9/360
+S1,Inj,26,54,0.017,0.0166667,observed 6/360; top degree 54 because no Figure S4 curve exceeds 54 and S4 totals equal S5 totals
+S2,Sex,0,0,0.778,0.7856421,observed 280/360 renormalised after the 3-4 bin change
+S2,Sex,1,1,0.161,0.1627385,observed 58/360 renormalised
+S2,Sex,2,2,0.050,0.0505051,observed 18/360 renormalised
+S2,Sex,3,4,0.011,0.0011223,fitted to Figure S5 (0.20 agents per network at degree 3 and at 4); equals 4/3600 against the observed 4/360
+S3,SexInj,0,0,0.581,0.3585,fitted to Figure S6 (iterative match of realised main-component degrees)
+S3,SexInj,1,1,0.331,0.4296,fitted to Figure S6
+S3,SexInj,2,2,0.053,0.1273,fitted to Figure S6
+S3,SexInj,3,3,0.025,0.0404,fitted to Figure S6
+S3,SexInj,4,4,0.006,0.0298,fitted to Figure S6
+S3,SexInj,5,8,0.0056,0.0144,fitted to Figure S6 (flat 1.31-1.37 agents per network at each of 5-8)
