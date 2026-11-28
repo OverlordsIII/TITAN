@@ -1,0 +1,2 @@
+# figures are committed in both formats (the repository ignores *.png elsewhere)
+!*.png
