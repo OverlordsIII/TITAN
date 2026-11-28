@@ -258,6 +258,13 @@ partnership:
         description: Probability that for a given partnering attempt, the agent tries to partner with only other agents in their component. Otherwise, the agent tries to partner with agents from any component.  Network must be enabled.
         min: 0
         max: 1
+    triadic_closure:
+      prob:
+        default: 0
+        type: float
+        description: Probability that for a given partnering attempt by an agent who already has partners, the agent only considers the eligible partners of its partners, so that the new partnership closes a triangle.  If none of the partners of its partners is eligible, the agent considers all eligible agents as usual.  Raises the clustering (transitivity) of the network without changing target partner numbers.
+        min: 0
+        max: 1
   dissolve:
     time:
       type: int

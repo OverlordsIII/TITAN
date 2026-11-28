@@ -497,6 +497,38 @@ def test_partnering_cross_component(make_population, make_relationship, params):
 
 
 @pytest.mark.unit
+def test_update_partner_assignments_triadic_closure(make_population, params):
+    def build(closure_prob):
+        params.partnership.network.triadic_closure.prob = closure_prob
+        pop = make_population(n=0)
+        pop.pop_random = random.Random(1)
+        for _ in range(60):
+            a = pop.create_agent(
+                pop.geography.locations["world"],
+                "white",
+                0,
+                sex_type="MSM",
+                drug_type="None",
+            )
+            pop.add_agent(a)
+            for bond in params.classes.bond_types:
+                a.target_partners[bond] = 0
+                pop.partnerable_agents[bond].discard(a)
+            a.target_partners["Sex"] = 4
+            pop.partnerable_agents["Sex"].add(a)
+
+        pop.update_partner_assignments(1)  # not 0: keep the targets set here
+        return pop
+
+    random_pop = build(0.0)
+    closed_pop = build(1.0)
+    random_ties = random_pop.graph.number_of_edges()
+    closed_ties = closed_pop.graph.number_of_edges()
+    assert closed_ties > 0.9 * random_ties
+    assert nx.transitivity(closed_pop.graph) > 2 * nx.transitivity(random_pop.graph)
+
+
+@pytest.mark.unit
 def test_trim_components(make_population):
     n = 200
     pop = make_population(n=20)
