@@ -2,7 +2,7 @@
 
 Singleton AL, Marshall BDL, Bessey S, Harrison MT, Galvani AP, Yedinak JL, Jacka BP, Goodreau SM, Goedel WC. Network structure and rapid HIV transmission among people who inject drugs: A simulation-based analysis. *Epidemics* 2021;34:100426. [Paper](https://doi.org/10.1016/j.epidem.2020.100426) · [Supplement](https://ars.els-cdn.com/content/image/1-s2.0-S1755436520300463-mmc1.docx) · [Authors' analysis scripts](https://github.com/alyson-singleton/scott-county-scripts)
 
-[`study.ipynb`](study.ipynb) runs everything from scratch: it builds networks with [`network.py`](network.py), keeps the first 1,000 that pass the authors' filter, runs this repository's TITAN for 60 months on each ([`simulate.py`](simulate.py)), and compares every published result ([`compare.py`](compare.py)). [`study.html`](study.html) is the executed export. TITAN's source files (`../titan`) are not edited; four methods are overridden at runtime by `simulate.py` (see [Runtime overrides in TITAN](#runtime-overrides-in-titan)).
+[`study.ipynb`](study.ipynb) runs everything from scratch: it builds networks with [`network.py`](network.py), keeps the first 1,000 that pass the authors' filter, runs this repository's TITAN for 60 months on each ([`simulate.py`](simulate.py)), and compares every published result ([`compare.py`](compare.py)). [`study.html`](study.html) is the executed export. On this combined branch, `../titan` adds only the opt-in `triadic_closure.prob` parameter (default `0`, leaving default behavior unchanged); `simulate.py` overrides four methods at runtime (see [Runtime overrides in TITAN](#runtime-overrides-in-titan)).
 
 ## Run
 

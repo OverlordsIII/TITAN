@@ -12,7 +12,7 @@ HERE = Path(__file__).resolve().parent
 MD_INTRO = """# Singleton et al. (2021) reproduction
 **Network structure and rapid HIV transmission among people who inject drugs, in TITAN.** Singleton AL, Marshall BDL, Bessey S, Harrison MT, Galvani AP, Yedinak JL, Jacka BP, Goodreau SM, Goedel WC. *Epidemics* 2021;34:100426. [Paper](https://doi.org/10.1016/j.epidem.2020.100426) · [Supplement](https://ars.els-cdn.com/content/image/1-s2.0-S1755436520300463-mmc1.docx) · [Authors' analysis scripts](https://github.com/alyson-singleton/scott-county-scripts)
 
-Run All builds networks with `network.py`, keeps the first 1,000 that pass the authors' filter, runs this repository's TITAN for 60 months on each, and compares every published result: Table 2, Figures 3, 4 and S4–S7, and the outbreak statistics of Section 3.2. TITAN's own code (`../titan`) is not edited."""
+Run All builds networks with `network.py`, keeps the first 1,000 that pass the authors' filter, runs this repository's TITAN for 60 months on each, and compares every published result: Table 2, Figures 3, 4 and S4–S7, and the outbreak statistics of Section 3.2. On this combined branch, `../titan` adds only the opt-in `triadic_closure.prob` parameter (default `0`, leaving default behavior unchanged); `simulate.py` overrides four methods at runtime (see `README.md`)."""
 
 MD_EVIDENCE = """## What the published material fixes
 The paper and supplement leave several rules open, and some stated values disagree with the published results. The rules below come from the published figures themselves.

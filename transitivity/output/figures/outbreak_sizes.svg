@@ -371,20 +371,20 @@ L 340.749213 186.39452
    </g>
    <g id="legend_1">
     <g id="line2d_29">
-     <path d="M 49.478906 33.784 
-L 65.478906 33.784 
+     <path d="M 134.574294 33.784 
+L 150.574294 33.784 
 " style="fill: none; stroke: #898781; stroke-width: 1.5; stroke-linecap: round"/>
     </g>
     <g id="text_18">
-     <text style="font-size: 8px; font-family: 'Helvetica Neue', 'Helvetica', 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start" x="71.878906" y="36.584" transform="rotate(-0 71.878906 36.584)">Paper (Figure S7)</text>
+     <text style="font-size: 8px; font-family: 'Helvetica Neue', 'Helvetica', 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start" x="156.974294" y="36.584" transform="rotate(-0 156.974294 36.584)">Paper (Figure S7)</text>
     </g>
     <g id="line2d_30">
-     <path d="M 49.478906 47.104 
-L 65.478906 47.104 
+     <path d="M 134.574294 47.104 
+L 150.574294 47.104 
 " style="fill: none; stroke: #2a78d6; stroke-width: 1.5; stroke-linecap: round"/>
     </g>
     <g id="text_19">
-     <text style="font-size: 8px; font-family: 'Helvetica Neue', 'Helvetica', 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start" x="71.878906" y="49.904" transform="rotate(-0 71.878906 49.904)">No closure</text>
+     <text style="font-size: 8px; font-family: 'Helvetica Neue', 'Helvetica', 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start" x="156.974294" y="49.904" transform="rotate(-0 156.974294 49.904)">No closure</text>
     </g>
    </g>
   </g>
@@ -740,28 +740,28 @@ L 649.19952 186.39452
    </g>
    <g id="legend_2">
     <g id="line2d_59">
-     <path d="M 357.929213 33.784 
-L 373.929213 33.784 
+     <path d="M 405.387726 33.784 
+L 421.387726 33.784 
 " style="fill: none; stroke: #2a78d6; stroke-width: 1.5; stroke-linecap: round"/>
     </g>
     <g id="text_28">
-     <text style="font-size: 8px; font-family: 'Helvetica Neue', 'Helvetica', 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start" x="380.329213" y="36.584" transform="rotate(-0 380.329213 36.584)">No closure</text>
+     <text style="font-size: 8px; font-family: 'Helvetica Neue', 'Helvetica', 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start" x="427.787726" y="36.584" transform="rotate(-0 427.787726 36.584)">No closure</text>
     </g>
     <g id="line2d_60">
-     <path d="M 357.929213 47.104 
-L 373.929213 47.104 
+     <path d="M 405.387726 47.104 
+L 421.387726 47.104 
 " style="fill: none; stroke: #eb6834; stroke-width: 1.5; stroke-linecap: round"/>
     </g>
     <g id="text_29">
-     <text style="font-size: 8px; font-family: 'Helvetica Neue', 'Helvetica', 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start" x="380.329213" y="49.904" transform="rotate(-0 380.329213 49.904)">Full closure, same injection acts</text>
+     <text style="font-size: 8px; font-family: 'Helvetica Neue', 'Helvetica', 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start" x="427.787726" y="49.904" transform="rotate(-0 427.787726 49.904)">Full closure, same injection acts</text>
     </g>
     <g id="line2d_61">
-     <path d="M 357.929213 60.424 
-L 373.929213 60.424 
+     <path d="M 405.387726 60.424 
+L 421.387726 60.424 
 " style="fill: none; stroke: #1baf7a; stroke-width: 1.5; stroke-linecap: round"/>
     </g>
     <g id="text_30">
-     <text style="font-size: 8px; font-family: 'Helvetica Neue', 'Helvetica', 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start" x="380.329213" y="63.224" transform="rotate(-0 380.329213 63.224)">Full closure, injection acts recalibrated</text>
+     <text style="font-size: 8px; font-family: 'Helvetica Neue', 'Helvetica', 'Arial', 'DejaVu Sans', sans-serif; text-anchor: start" x="427.787726" y="63.224" transform="rotate(-0 427.787726 63.224)">Full closure, injection acts recalibrated</text>
     </g>
    </g>
   </g>

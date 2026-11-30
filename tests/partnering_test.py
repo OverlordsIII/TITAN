@@ -1173,3 +1173,40 @@ def test_select_partner_triadic_closure_random_draws(
     params.partnership.network.triadic_closure.prob = 0.5
     assert pick(pop, a, params, rand_gen) in {c, d, e}
     assert rand_gen.random_calls == 1
+
+
+@pytest.mark.unit
+def test_select_partner_triadic_closure_assort_mix_fallback(
+    make_population, make_agent, params
+):
+    pop, (a, b, c, d) = closure_population(make_population, make_agent, 4)
+    a.race = "white"
+    b.race = "white"
+    c.race = "black"
+    d.race = "white"
+    pop.add_relationship(Relationship(a, b, 10, "Sex"))
+    pop.add_relationship(Relationship(b, c, 10, "Sex"))
+
+    params.features.assort_mix = True
+    params.assort_mix = ObjMap(
+        {
+            "same_race": {
+                "attribute": "race",
+                "partner_attribute": "__agent__",
+                "agent_value": "__any__",
+                "bond_types": [],
+                "partner_values": {"__same__": 1.0, "__other__": 0.0},
+            }
+        }
+    )
+    params.partnership.network.triadic_closure.prob = 1.0
+    rand_gen = random.Random(0)
+
+    # c is the only closing partner, but fails assortative mixing: fall back to d
+    chosen = {pick(pop, a, params, rand_gen) for _ in range(50)}
+    assert chosen == {d}
+
+    # once c matches assortative mixing, closure picks c
+    c.race = "white"
+    chosen = {pick(pop, a, params, rand_gen) for _ in range(50)}
+    assert chosen == {c}
