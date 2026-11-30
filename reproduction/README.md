@@ -2,7 +2,7 @@
 
 Singleton AL, Marshall BDL, Bessey S, Harrison MT, Galvani AP, Yedinak JL, Jacka BP, Goodreau SM, Goedel WC. Network structure and rapid HIV transmission among people who inject drugs: A simulation-based analysis. *Epidemics* 2021;34:100426. [Paper](https://doi.org/10.1016/j.epidem.2020.100426) · [Supplement](https://ars.els-cdn.com/content/image/1-s2.0-S1755436520300463-mmc1.docx) · [Authors' analysis scripts](https://github.com/alyson-singleton/scott-county-scripts)
 
-[`study.ipynb`](study.ipynb) runs everything from scratch: it builds networks with [`network.py`](network.py), keeps the first 1,000 that pass the authors' filter, runs this repository's TITAN for 60 months on each ([`simulate.py`](simulate.py)), and compares every published result ([`compare.py`](compare.py)). [`study.html`](study.html) is the executed export. TITAN's own code (`../titan`) is not edited.
+[`study.ipynb`](study.ipynb) runs everything from scratch: it builds networks with [`network.py`](network.py), keeps the first 1,000 that pass the authors' filter, runs this repository's TITAN for 60 months on each ([`simulate.py`](simulate.py)), and compares every published result ([`compare.py`](compare.py)). [`study.html`](study.html) is the executed export. TITAN's source files (`../titan`) are not edited; four methods are overridden at runtime by `simulate.py` (see [Runtime overrides in TITAN](#runtime-overrides-in-titan)).
 
 ## Run
 
@@ -88,6 +88,25 @@ Every published value is matched within sampling error (outbreak statistics and 
 **From the base model (TITAN 2019, commit `5157906`; TITAN 2020):** per-act risk 0.007 (injection) and 0.001 (sex) by ART adherence level; ×4.3 in the month of infection and the next; ×0.47 once diagnosed (without it the fit is far worse); 40.5% adherent; at least one injection act per partnership-month; sex acts drawn twice from Poisson (as TITAN does).
 
 **Calibrated:** 3.64 injection acts per partnership per month for the median person: the vertex of a quadratic fitted to the Figure S7 χ² over 2,000 separate runs per grid value (the curve is flat near its minimum).
+
+## Runtime overrides in TITAN
+
+`simulate.py` does not edit `../titan` on disk, but overrides four TITAN methods at import time to match the 2019–2020 base model without changing TITAN 3.3.2 globally:
+
+- `HIV.get_transmission_probability` — uses the 2019 per-act risks by ART adherence level (levels 0–5), the two-month acute multiplier (×4.3), and the ×0.47 diagnosis risk reduction.
+- `HAART.initiate` — assigns the 2019 adherence level (`5` if adherent, otherwise uniform `1–4`) alongside TITAN's coverage cap.
+- `Injection.get_num_acts` — applies the per-person exponential act multiplier and the 2019/2020 minimum of one injection act per discordant partnership-month.
+- `TITAN.make_agent_zero` — wraps TITAN's agent-zero selection to record which agent was initially infected.
+
+Because these patches apply at import time, do not import `reproduction/simulate.py` in the same Python process as unmodified TITAN simulations.
+
+## What is fitted vs. what is tested
+
+Not every comparison in [Results](#results) is an independent held-out check:
+
+- **Fitted parameters (8 continuous values):** 6 effective sexual-injection target-bin probabilities and 1 sexual 3–4 bin probability (fitted to the authors' 2,000 realized curves in Figures S4–S6), plus 1 median injection-act rate (fitted to Figure S7). Matching Figures S4–S6 and Figure S7 is therefore a goodness-of-fit check rather than an out-of-sample test.
+- **Model/discrete choices informed by the published results or 2019 base model:** exponential per-person injection-act multiplier (matching the supplement's 150 IQR 60–300), 3.4% baseline monthly testing (inferred from the 46.7% ART-time statistic in small runs and the 2019 base model), 41%/47% ART coverage cap, ≥10 diagnosis alert threshold, PWID-to-non-PWID sexual pairing, and ≥8 injection partners for agent zero.
+- **Held-out tests (not fitted directly):** the 7 structural measures of Table 2 (density, betweenness, distance, diameter, centralization, two-core, transitivity), connected components and agents with a tie, the remaining outbreak statistics (SD, range, share below 20, mean of 20+ runs, majority-treated time in 20+ runs), and all 12 regression slopes of Figures 3 and 4.
 
 ## What the published material cannot settle
 

@@ -57,7 +57,8 @@ def load_steps(path=STEPS_PATH):
     with Path(path).open(newline="") as stream:
         for row in csv.DictReader(stream):
             steps.setdefault(row["tie_type"], []).append(
-                (int(row["low"]), int(row["high"]), float(row["probability"])))
+                (int(row["low"]), int(row["high"]), float(row["probability"]))
+            )
     for bins in steps.values():
         bins.sort()
     low, _, p = steps["Inj"][-1]
@@ -148,7 +149,10 @@ def network_size(edges):
 
 
 def accepted(people, ties):
-    return PEOPLE_RANGE[0] <= people <= PEOPLE_RANGE[1] and TIES_RANGE[0] <= ties <= TIES_RANGE[1]
+    return (
+        PEOPLE_RANGE[0] <= people <= PEOPLE_RANGE[1]
+        and TIES_RANGE[0] <= ties <= TIES_RANGE[1]
+    )
 
 
 class Network(NamedTuple):
