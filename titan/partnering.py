@@ -52,13 +52,12 @@ def select_partner(
     if not eligible:
         return None
 
-    # triadic closure: only consider partners of partners if any are eligible.
+    # triadic closure: prefer partners of partners if any are eligible.
     # No random draw when disabled, so runs without closure are unchanged.
+    closing = set()
     closure_prob = params.partnership.network.triadic_closure.prob
     if closure_prob > 0 and agent.has_partners() and rand_gen.random() < closure_prob:
         closing = eligible & get_partners_of_partners(agent)
-        if closing:
-            eligible = closing
 
     if params.features.assort_mix:
         match_fns = get_match_fns(
@@ -66,12 +65,17 @@ def select_partner(
         )
         # if no definitions match this agent, don't try to assort
         if len(match_fns) > 0:
+            if closing:
+                for partner in utils.safe_shuffle(closing, rand_gen):
+                    if is_assortable(partner, match_fns):
+                        return partner
+                eligible = eligible - closing
             for partner in utils.safe_shuffle(eligible, rand_gen):
                 if is_assortable(partner, match_fns):
                     return partner
             return None
 
-    return utils.safe_random_choice(eligible, rand_gen)
+    return utils.safe_random_choice(closing or eligible, rand_gen)
 
 
 def get_partners_of_partners(agent: "agent.Agent") -> Set["agent.Agent"]:

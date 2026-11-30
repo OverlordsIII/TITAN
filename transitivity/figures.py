@@ -209,7 +209,7 @@ def figure_sizes(outbreaks):
     axes[1].set_title("With full triadic closure")
     for ax in axes:
         ax.set_xlabel("Cumulative infections over five years")
-        ax.legend(loc="upper left")
+        ax.legend(loc="upper center", bbox_to_anchor=(0.45, 1.0))
     axes[0].set_ylabel("Runs per 1,000")
     save(fig, "outbreak_sizes.svg")
 
@@ -289,7 +289,7 @@ def figure_dose(outbreaks, networks):
         ax.set_title(title)
         ax.set_xticks(p)
         ax.set_xticklabels([f"{q:g}\n({transitivity[q]:.3f})" for q in p], fontsize=7.5)
-        ax.margins(x=0.12, y=0.15)
+        ax.margins(x=0.22, y=0.15)
     axes[1].yaxis.set_major_formatter(
         matplotlib.ticker.PercentFormatter(1.0, decimals=0)
     )

@@ -16,7 +16,7 @@ One new parameter, `partnership.network.triadic_closure.prob` (default 0), in [`
 
 > With this probability, an agent who already has partners only considers the eligible partners of its partners (through ties of any type), so the new tie closes a triangle. If none of them is eligible, it considers all eligible agents as usual.
 
-Targets and eligibility rules are untouched, so agents end up with the same number of partners. Only *who* they partner with changes. With the default of 0 no random number is drawn, so existing runs are bit-for-bit unchanged. All 190 TITAN tests pass, including 6 new ones in `tests/partnering_test.py` and `tests/population_test.py`. The option applies wherever TITAN forms partnerships, including dynamic networks (`static_network: false`).
+Targets and eligibility rules are untouched, so agents end up with the same number of partners. Only *who* they partner with changes. With the default of 0 no random number is drawn, so existing runs are bit-for-bit unchanged. All TITAN unit and deterministic tests pass, including 7 new tests in `tests/partnering_test.py` and `tests/population_test.py` (an existing unseeded stochastic integration test, `test_prep_coverage`, is intermittent on `main`). The option applies wherever TITAN forms partnerships, including dynamic networks (`static_network: false`).
 
 ## Model
 
@@ -52,7 +52,7 @@ Targets and eligibility rules are untouched, so agents end up with the same numb
 
 *Mean (SD). "Paper's model" is the paper's Table 2. Every closure probability is in [`output/summary.md`](output/summary.md).*
 
-- **Without closure, this model is the paper's model.** Every Table 2 mean is within one published SD.
+- **Without closure, this model is the paper's model.** Every Table 2 mean is within one published SD once accounting for the paper's printed rounding (mean betweenness 0.0063 sits inside the 3-decimal rounding interval of 0.006, 0.0055–0.0065).
 - **Transitivity rises almost linearly with the closure probability.** It goes from 0.026 to 0.096 at 0.5 and 0.155 at 1. Triangles per network go from 96 to 564, and mean local clustering from 0.04 to 0.27. Without closure no network comes near the observed value (the highest is 0.041). With full closure it is well inside the range (0.092–0.246).
 - **Distance and betweenness follow.** Besides transitivity, these are the two measures whose observed values lie outside the paper's simulated range. At closure 0.8–0.9, mean distance is 4.13–4.25 (observed 4.1) and mean betweenness 0.0077–0.0080 (observed 0.008). Diameter passes the observed 9 at about 0.65 and reaches 10.9 at full closure. Ties that close triangles replace random shortcuts, so paths get longer.
 - **Degrees and size stay the same.** Realized degree distributions are identical (below). Each tie type fills the same share of partner targets with and without closure (injection 100%, sexual-injection 84%, sexual 74%). People, ties, density and centralization do not move, and the main component loses 3 people at full closure.
