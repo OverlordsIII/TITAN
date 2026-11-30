@@ -48,7 +48,10 @@ PWID_ONLY = {"Sex": False, "Inj": True, "SexInj": True}
 POPULATION = 440
 P_MALE, P_PWID = 0.577, 0.847
 NON_PWID_TARGETS = {"Sex": 1, "Inj": 0, "SexInj": 0}
-PEOPLE_RANGE, TIES_RANGE = (378, 462), (821, 1003)  # 420 +/- 10%; ties as reported in Results
+PEOPLE_RANGE, TIES_RANGE = (378, 462), (
+    821,
+    1003,
+)  # 420 +/- 10%; ties as reported in Results
 
 
 def load_steps(path=STEPS_PATH, column="effective"):
@@ -57,7 +60,8 @@ def load_steps(path=STEPS_PATH, column="effective"):
     with Path(path).open(newline="") as stream:
         for row in csv.DictReader(stream):
             steps.setdefault(row["tie_type"], []).append(
-                (int(row["low"]), int(row["high"]), float(row[column])))
+                (int(row["low"]), int(row["high"]), float(row[column]))
+            )
     for bins in steps.values():
         bins.sort()
     assert set(steps) == set(TIE_TYPES)
@@ -85,7 +89,9 @@ def draw_targets(people, steps, rng):
     for tie in TIE_TYPES:
         low, high, p = _bin_arrays(steps[tie])
         chosen = rng.choice(len(p), size=len(pwid_ids), p=p)  # a bin by its probability
-        drawn[tie] = rng.integers(low[chosen], high[chosen] + 1)  # uniform within the bin
+        drawn[tie] = rng.integers(
+            low[chosen], high[chosen] + 1
+        )  # uniform within the bin
     targets = {pid: dict(NON_PWID_TARGETS) for pid, _, pwid in people if not pwid}
     for k, pid in enumerate(pwid_ids):
         targets[pid] = {tie: int(drawn[tie][k]) for tie in TIE_TYPES}
@@ -135,7 +141,10 @@ def network_size(edges):
 
 
 def accepted(people, ties):
-    return PEOPLE_RANGE[0] <= people <= PEOPLE_RANGE[1] and TIES_RANGE[0] <= ties <= TIES_RANGE[1]
+    return (
+        PEOPLE_RANGE[0] <= people <= PEOPLE_RANGE[1]
+        and TIES_RANGE[0] <= ties <= TIES_RANGE[1]
+    )
 
 
 class Network(NamedTuple):

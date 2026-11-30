@@ -56,7 +56,7 @@ BLUE, ORANGE, GREY = "#086784", "#9a470a", "#65777e"'''
 
 
 def code_run():
-    return '''# Calibration on 2,000 separate runs per value, then the 1,000 evaluation runs (about 30 minutes on 16 cores).
+    return """# Calibration on 2,000 separate runs per value, then the 1,000 evaluation runs (about 30 minutes on 16 cores).
 # REUSE_OUTPUTS=1 re-renders from the existing output/ instead of simulating again.
 if os.environ.get("REUSE_OUTPUTS") != "1" or not (RESULTS / "runs.csv").exists():
     subprocess.run([sys.executable, "simulate.py", "--runs", str(N_RUNS), "--workers", str(WORKERS),
@@ -70,11 +70,11 @@ comparison = {k: pd.read_csv(RESULTS / "comparison" / f"{k}.csv")
 cases = runs.cases_including_initial
 assert len(runs) == N_RUNS and runs.months.eq(60).all() and cases.between(1, runs.people).all()
 display(calibration.sort_values("injection_acts")[["injection_acts", "runs", "s7_chi2", "median_cases",
-                                                   "below_20_share", "max_cases", "chosen"]].round(3))'''
+                                                   "below_20_share", "max_cases", "chosen"]].round(3))"""
 
 
 def code_network():
-    return '''t2 = comparison["table2"].set_index("metric")
+    return """t2 = comparison["table2"].set_index("metric")
 display(t2[["published_mean", "published_sd", "simulated_mean", "simulated_sd", "simulated_min",
             "simulated_max", "z", "verdict"]].round(4))
 curves = comparison["figures_s4_s6"]
@@ -88,11 +88,11 @@ for ax, (tie, label) in zip(axes, [("Inj", "injection"), ("Sex", "sexual"), ("Se
     ax.set(xlabel=f"Realized {label} degree", ylabel="Main-component members per network")
 axes[0].legend(frameon=False)
 plt.show()
-print("Largest |z| per tie type:", curves.groupby("tie_type").z.apply(lambda z: z.abs().max()).round(1).to_dict())'''
+print("Largest |z| per tie type:", curves.groupby("tie_type").z.apply(lambda z: z.abs().max()).round(1).to_dict())"""
 
 
 def code_s7():
-    return '''s7 = comparison["figure_s7"]
+    return """s7 = comparison["figure_s7"]
 edges = np.r_[s7.left, s7.right.iloc[-1]]
 fig, ax = plt.subplots(figsize=(8, 3.5), layout="constrained")
 ax.stairs(s7.published, edges, label="Published (Figure S7)", color=BLUE, lw=2.2)
@@ -101,11 +101,11 @@ ax.axvline(183, color="#566166", ls=":", label="Observed outbreak (183)")
 ax.set(xlabel="Cumulative infections over five years", ylabel="Simulation runs")
 ax.legend(frameon=False)
 plt.show()
-display(comparison["outbreak"].round(3))'''
+display(comparison["outbreak"].round(3))"""
 
 
 def code_fig3():
-    return '''lines = pd.read_csv("data/figure3_4_lines.csv").set_index("panel")
+    return """lines = pd.read_csv("data/figure3_4_lines.csv").set_index("panel")
 names = {"components": "Connected components", "main_size": "Size of main component", "density": "Density",
          "betweenness": "Average betweenness centrality", "distance": "Average geodesic distance",
          "diameter": "Diameter", "centralization": "Centralization", "two_core": "Proportion in 2-cores",
@@ -131,11 +131,11 @@ axes[0, 0].legend(frameon=False)
 fig.supylabel("Cumulative infections")
 plt.show()
 r = comparison["figures_3_4"]
-display(r[r.figure == 3].round(4))'''
+display(r[r.figure == 3].round(4))"""
 
 
 def code_fig4():
-    return '''fig, axes = plt.subplots(1, 3, figsize=(12, 3.6), sharey=True, layout="constrained")
+    return """fig, axes = plt.subplots(1, 3, figsize=(12, 3.6), sharey=True, layout="constrained")
 for ax, column in zip(axes, ["ii_degree", "ii_betweenness", "ii_eccentricity"]):
     panel(ax, column)
 axes[0].legend(frameon=False)
@@ -143,16 +143,16 @@ axes[0].set_ylabel("Cumulative infections")
 plt.show()
 display(r[r.figure == 4].round(4))
 print("Initial-infection degree range:", runs.ii_degree.min(), "-", runs.ii_degree.max(),
-      "| eccentricity values:", sorted(runs.ii_eccentricity.unique()))'''
+      "| eccentricity values:", sorted(runs.ii_eccentricity.unique()))"""
 
 
 def code_verdicts():
-    return '''summary = pd.concat([
+    return """summary = pd.concat([
     comparison["outbreak"].assign(group="Outbreak")[["group", "statistic", "verdict"]].rename(columns={"statistic": "item"}),
     comparison["table2"].assign(group="Table 2 and sizes")[["group", "metric", "verdict"]].rename(columns={"metric": "item"}),
     comparison["figures_3_4"].assign(group=lambda d: "Figure " + d.figure.astype(str))[["group", "panel", "verdict"]].rename(columns={"panel": "item"}),
 ])
-display(summary.groupby(["group", "verdict"]).size().unstack(fill_value=0))'''
+display(summary.groupby(["group", "verdict"]).size().unstack(fill_value=0))"""
 
 
 MD_RESULTS_HEAD = """## Network
@@ -169,31 +169,76 @@ Counts by verdict under the rules in `compare.py`."""
 
 def build():
     nb = nbf.v4.new_notebook()
-    nb.metadata["kernelspec"] = {"name": "python3", "display_name": "Python 3", "language": "python"}
-    cells = [nbf.v4.new_markdown_cell(MD_INTRO), nbf.v4.new_code_cell(code_setup()),
-             nbf.v4.new_markdown_cell(MD_EVIDENCE), nbf.v4.new_markdown_cell(MD_ASSUMPTIONS),
-             nbf.v4.new_code_cell(code_run()),
-             nbf.v4.new_markdown_cell(MD_RESULTS_HEAD), nbf.v4.new_code_cell(code_network()),
-             nbf.v4.new_markdown_cell(MD_OUTBREAK), nbf.v4.new_code_cell(code_s7()),
-             nbf.v4.new_markdown_cell(MD_FIG3), nbf.v4.new_code_cell(code_fig3()),
-             nbf.v4.new_markdown_cell(MD_FIG4), nbf.v4.new_code_cell(code_fig4()),
-             nbf.v4.new_markdown_cell(MD_VERDICTS), nbf.v4.new_code_cell(code_verdicts())]
+    nb.metadata["kernelspec"] = {
+        "name": "python3",
+        "display_name": "Python 3",
+        "language": "python",
+    }
+    cells = [
+        nbf.v4.new_markdown_cell(MD_INTRO),
+        nbf.v4.new_code_cell(code_setup()),
+        nbf.v4.new_markdown_cell(MD_EVIDENCE),
+        nbf.v4.new_markdown_cell(MD_ASSUMPTIONS),
+        nbf.v4.new_code_cell(code_run()),
+        nbf.v4.new_markdown_cell(MD_RESULTS_HEAD),
+        nbf.v4.new_code_cell(code_network()),
+        nbf.v4.new_markdown_cell(MD_OUTBREAK),
+        nbf.v4.new_code_cell(code_s7()),
+        nbf.v4.new_markdown_cell(MD_FIG3),
+        nbf.v4.new_code_cell(code_fig3()),
+        nbf.v4.new_markdown_cell(MD_FIG4),
+        nbf.v4.new_code_cell(code_fig4()),
+        nbf.v4.new_markdown_cell(MD_VERDICTS),
+        nbf.v4.new_code_cell(code_verdicts()),
+    ]
     nb.cells = cells
     nbf.write(nb, HERE / "study.ipynb")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--run", action="store_true", help="execute the notebook and export study.html")
-    parser.add_argument("--reuse", action="store_true", help="with --run: reuse output/ instead of simulating")
+    parser.add_argument(
+        "--run", action="store_true", help="execute the notebook and export study.html"
+    )
+    parser.add_argument(
+        "--reuse",
+        action="store_true",
+        help="with --run: reuse output/ instead of simulating",
+    )
     args = parser.parse_args()
     build()
     if args.reuse:
         os.environ["REUSE_OUTPUTS"] = "1"
     if args.run:
-        subprocess.run([sys.executable, "-m", "jupyter", "nbconvert", "--to", "notebook", "--execute", "--inplace",
-                        "--ExecutePreprocessor.timeout=-1", "study.ipynb"], check=True, cwd=HERE)
-        subprocess.run([sys.executable, "-m", "jupyter", "nbconvert", "--to", "html", "study.ipynb"], check=True, cwd=HERE)
+        subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "jupyter",
+                "nbconvert",
+                "--to",
+                "notebook",
+                "--execute",
+                "--inplace",
+                "--ExecutePreprocessor.timeout=-1",
+                "study.ipynb",
+            ],
+            check=True,
+            cwd=HERE,
+        )
+        subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "jupyter",
+                "nbconvert",
+                "--to",
+                "html",
+                "study.ipynb",
+            ],
+            check=True,
+            cwd=HERE,
+        )
 
 
 if __name__ == "__main__":

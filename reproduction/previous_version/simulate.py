@@ -70,7 +70,11 @@ assert Path(titan.__file__).resolve().is_relative_to(REPO), titan.__file__
 MONTHS = 60
 TEST_BASE, TEST_ALERT, ALERT_DIAGNOSES = 0.017, 0.073, 10  # Section 2.2.6
 SHARED_FRACTION, SEX_ACTS = 0.34, 13.0  # Section 2.2.5
-ART_2019 = {"HM": 0.41, "HF": 0.47, "adherence": 0.405}  # 2019 params.py HAARTprev, HAARTadh
+ART_2019 = {
+    "HM": 0.41,
+    "HF": 0.47,
+    "adherence": 0.405,
+}  # 2019 params.py HAARTprev, HAARTadh
 # Per-act transmission by the source's ART level: 0 off ART, 1-4 non-adherent, 5 adherent
 # (2019 params.py NeedleTrans and SexTrans; sex is the same for men and women).
 TRANSMISSION_2019 = {
@@ -80,7 +84,9 @@ TRANSMISSION_2019 = {
 DX_REDUCTION_2019 = 0.53  # 2019 params.py cal_RR_Dx
 
 TARGET_STATISTIC, TARGET = "median_cases", 156  # Section 3.2
-CALIBRATION_TOLERANCE = 10  # stop once neighbouring grid values bracket 156 within 10 cases
+CALIBRATION_TOLERANCE = (
+    10  # stop once neighbouring grid values bracket 156 within 10 cases
+)
 INITIAL_GRID = (3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 10.0, 12.0)
 MAX_GRID_VALUES, GRID_DECIMALS = 16, 2
 CALIBRATION_SEED, EVALUATION_SEED = 10000, 20000
@@ -126,22 +132,41 @@ def base_params(injection_acts):
             "ppl": share,
             "injection": {"num_acts": injection_acts, "unsafe_prob": SHARED_FRACTION},
             "drug_type": {
-                group: {"ppl": fraction, "hiv": {"init": 0.0, "dx": {"prob": TEST_BASE}}}
+                group: {
+                    "ppl": fraction,
+                    "hiv": {"init": 0.0, "dx": {"prob": TEST_BASE}},
+                }
                 for group, fraction in [("Inj", 0.847), ("None", 0.153)]
             },
             "safe_sex": {bond: {"prob": 0.0} for bond in ("Sex", "Inj", "SexInj")},
         }
         for group in strata[sex]["drug_type"].values():
-            group["haart"] = {"enroll": {"enroll_0": {"prob": ART_2019[sex], "start": 0, "stop": 999}},
-                              "adherence": {"prob": ART_2019["adherence"]}}
-    sex_frequency = {"type": "distribution", "distribution": {
-        "dist_type": "poisson", "vars": {1: {"value": SEX_ACTS, "value_type": "float"}}}}
+            group["haart"] = {
+                "enroll": {
+                    "enroll_0": {"prob": ART_2019[sex], "start": 0, "stop": 999}
+                },
+                "adherence": {"prob": ART_2019["adherence"]},
+            }
+    sex_frequency = {
+        "type": "distribution",
+        "distribution": {
+            "dist_type": "poisson",
+            "vars": {1: {"value": SEX_ACTS, "value_type": "float"}},
+        },
+    }
     overlay = {
         "model": {"time": {"num_steps": MONTHS, "burn_steps": 0, "steps_per_year": 12}},
-        "features": {"agent_zero": False, "static_network": True, "exit_enter": False,
-                     "timeline_scaling": False, "syringe_services": False,
-                     "partner_tracing": False},
-        "partnership": {"sex": {"frequency": {"Sex": sex_frequency, "SexInj": sex_frequency}}},
+        "features": {
+            "agent_zero": False,
+            "static_network": True,
+            "exit_enter": False,
+            "timeline_scaling": False,
+            "syringe_services": False,
+            "partner_tracing": False,
+        },
+        "partnership": {
+            "sex": {"frequency": {"Sex": sex_frequency, "SexInj": sex_frequency}}
+        },
         "demographics": {"white": {"sex_type": strata}},
         "outputs": {"reports": [], "logging": {"level": "ERROR"}},
         "haart": {"use_cap": False},
@@ -150,7 +175,9 @@ def base_params(injection_acts):
         filename = Path(directory) / "cohort.yml"
         filename.write_text(yaml.safe_dump(overlay))
         with redirect_stdout(io.StringIO()):
-            return create_params("scott", str(filename), directory, error_on_unused=True)
+            return create_params(
+                "scott", str(filename), directory, error_on_unused=True
+            )
 
 
 def make_model(seed, injection_acts):
@@ -169,11 +196,25 @@ def make_model(seed, injection_acts):
 def check_titan_defaults(params):
     """Fail if a TITAN setting relied on above is not the one in use."""
     f = params.features
-    assert f.static_network and f.haart and not (f.exit_enter or f.agent_zero or f.prep or f.incar
-                                                 or f.syringe_services or f.partner_tracing
-                                                 or f.timeline_scaling or f.high_risk or f.vaccine)
+    assert (
+        f.static_network
+        and f.haart
+        and not (
+            f.exit_enter
+            or f.agent_zero
+            or f.prep
+            or f.incar
+            or f.syringe_services
+            or f.partner_tracing
+            or f.timeline_scaling
+            or f.high_risk
+            or f.vaccine
+        )
+    )
     assert params.model.time.burn_steps == 0 and params.model.time.num_steps == MONTHS
-    assert {b: list(v.acts_allowed) for b, v in params.classes.bond_types.items()} == BOND_ACTS
+    assert {
+        b: list(v.acts_allowed) for b, v in params.classes.bond_types.items()
+    } == BOND_ACTS
     assert params.hiv.acute.infectivity == 4.3 and params.hiv.acute.duration == 2
     assert params.hiv.dx.risk_reduction.injection == 0 and not params.haart.use_cap
     c = params.calibration
@@ -187,7 +228,9 @@ def check_titan_defaults(params):
             assert group.haart.enroll.enroll_0.prob == ART_2019[sex]
             assert group.haart.adherence.prob == ART_2019["adherence"]
             assert group.haart.discontinue == 0  # ART level never changes once assigned
-            assert group.haart.adherence.discontinue == group.haart.adherence.become == 0
+            assert (
+                group.haart.adherence.discontinue == group.haart.adherence.become == 0
+            )
     for bond in ("Sex", "SexInj"):
         frequency = params.partnership.sex.frequency[bond].distribution
         assert frequency.dist_type == "poisson" and frequency.vars[1].value == SEX_ACTS
@@ -206,12 +249,17 @@ def network_metrics(graph, components):
     mean_distance = float(distances.sum() / (n * (n - 1)))
     # Each shortest path contributes one unit per interior vertex, so this is the mean
     # normalized betweenness of a connected graph.
-    return dict(components=len(components), main_size=n, density=nx.density(largest),
-                betweenness=(mean_distance - 1) / (n - 2), distance=mean_distance,
-                diameter=int(distances.max()),
-                centralization=float((degrees.max() - degrees).sum() / ((n - 1) * (n - 2))),
-                two_core=sum(k == 2 for k in nx.core_number(largest).values()) / n,
-                transitivity=nx.transitivity(largest))
+    return dict(
+        components=len(components),
+        main_size=n,
+        density=nx.density(largest),
+        betweenness=(mean_distance - 1) / (n - 2),
+        distance=mean_distance,
+        diameter=int(distances.max()),
+        centralization=float((degrees.max() - degrees).sum() / ((n - 1) * (n - 2))),
+        two_core=sum(k == 2 for k in nx.core_number(largest).values()) / n,
+        transitivity=nx.transitivity(largest),
+    )
 
 
 def typed_degree(edges, node):
@@ -232,19 +280,27 @@ def initial_case_row(main_graph, ii, edges, sex):
         eigenvector = float("nan")
     core = nx.core_number(main_graph)[ii]
     degree = typed_degree(edges, ii)
-    return dict(ii_id=ii, ii_sex=sex, ii_degree=main_graph.degree(ii),
-                ii_degree_centrality=main_graph.degree(ii) / (n - 1),
-                ii_betweenness=nx.betweenness_centrality(main_graph)[ii],
-                ii_closeness=nx.closeness_centrality(main_graph, u=ii), ii_eigenvector=eigenvector,
-                ii_eccentricity=max(distances.values()),
-                ii_mean_distance=sum(distances.values()) / (n - 1),
-                ii_core_number=core, ii_two_core=int(core == 2),
-                **{f"ii_{TIE_COLUMNS[t]}_degree": degree[t] for t in net.TIE_TYPES})
+    return dict(
+        ii_id=ii,
+        ii_sex=sex,
+        ii_degree=main_graph.degree(ii),
+        ii_degree_centrality=main_graph.degree(ii) / (n - 1),
+        ii_betweenness=nx.betweenness_centrality(main_graph)[ii],
+        ii_closeness=nx.closeness_centrality(main_graph, u=ii),
+        ii_eigenvector=eigenvector,
+        ii_eccentricity=max(distances.values()),
+        ii_mean_distance=sum(distances.values()) / (n - 1),
+        ii_core_number=core,
+        ii_two_core=int(core == 2),
+        **{f"ii_{TIE_COLUMNS[t]}_degree": degree[t] for t in net.TIE_TYPES},
+    )
 
 
 def titan_edges(pop):
-    return sorted((min(r.agent1.id, r.agent2.id), max(r.agent1.id, r.agent2.id), r.bond_type)
-                  for r in pop.relationships)
+    return sorted(
+        (min(r.agent1.id, r.agent2.id), max(r.agent1.id, r.agent2.id), r.bond_type)
+        for r in pop.relationships
+    )
 
 
 # ---------------------------------------------------------------- one cohort
@@ -256,11 +312,15 @@ def _steps():
 def simulate(job):
     """One cohort: accepted network, TITAN agents and ties, initial case, 60 months."""
     seed, injection_acts, describe = job
-    network = net.build_accepted_network(np.random.default_rng([seed, NETWORK_STREAM]), _steps())
+    network = net.build_accepted_network(
+        np.random.default_rng([seed, NETWORK_STREAM]), _steps()
+    )
     people, edges = network.people, network.edges
     model = make_model(seed, injection_acts)
     check_titan_defaults(model.params)
-    model.params.hiv.dx.risk_reduction.sex = 0.0  # 2019: diagnosis does not change condom use
+    model.params.hiv.dx.risk_reduction.sex = (
+        0.0  # 2019: diagnosis does not change condom use
+    )
     pop = model.pop
     assert pop.all_agents.num_members() == 0 and not pop.relationships
     model.params.model.num_pop = len(people)
@@ -268,8 +328,13 @@ def simulate(job):
     (race,) = model.params.classes.races
     agents = []
     for pid, sex, pwid in people:
-        agent = pop.create_agent(location, race, model.time, sex_type=SEX_TYPE[sex],
-                                 drug_type="Inj" if pwid else "None")
+        agent = pop.create_agent(
+            location,
+            race,
+            model.time,
+            sex_type=SEX_TYPE[sex],
+            drug_type="Inj" if pwid else "None",
+        )
         assert agent.id == pid
         for bond in agent.partners:  # switch TITAN's own partner targets off
             agent.mean_num_partners[bond] = agent.target_partners[bond] = 0
@@ -277,7 +342,9 @@ def simulate(job):
         pop.add_agent(agent)
         agents.append(agent)
     for a, b, tie in edges:
-        pop.add_relationship(Relationship(agents[a], agents[b], RELATIONSHIP_DURATION, bond_type=tie))
+        pop.add_relationship(
+            Relationship(agents[a], agents[b], RELATIONSHIP_DURATION, bond_type=tie)
+        )
     pop.update_agent_components()
     expected = sorted((min(a, b), max(a, b), tie) for a, b, tie in edges)
     assert titan_edges(pop) == expected and pop.graph.number_of_edges() == len(edges)
@@ -285,7 +352,9 @@ def simulate(job):
     graph = net.to_graph(network)
     components = [c for c in nx.connected_components(graph) if len(c) > 1]
     main = max(components, key=len)
-    row = dict(seed=seed, people=sum(map(len, components)), ties=graph.number_of_edges())
+    row = dict(
+        seed=seed, people=sum(map(len, components)), ties=graph.number_of_edges()
+    )
     assert net.accepted(row["people"], row["ties"])
     if describe:
         row.update(network_metrics(graph, components))
@@ -312,30 +381,48 @@ def simulate(job):
             majority_treated += treated > len(HIV.agents) / 2
     assert model.time == MONTHS and len(pop.all_agents.members) == len(people)
     assert titan_edges(pop) == expected
-    row.update(months=model.time, cases_including_initial=len(HIV.agents),
-               majority_treated_months=majority_treated)
+    row.update(
+        months=model.time,
+        cases_including_initial=len(HIV.agents),
+        majority_treated_months=majority_treated,
+    )
     if not describe:
         return row
     typed = {t: sum(1 for *_, u in edges if u == t) for t in net.TIE_TYPES}
-    main_typed = {t: sum(1 for a, _, u in edges if u == t and a in main) for t in net.TIE_TYPES}
-    row.update(injection_acts=injection_acts, isolated=len(people) - row["people"],
-               pwid=sum(p[2] for p in people), male=sum(p[1] == "M" for p in people),
-               network_attempts=network.attempts,
-               **{f"ties_{TIE_COLUMNS[t]}": typed[t] for t in net.TIE_TYPES},
-               **{f"main_ties_{TIE_COLUMNS[t]}": main_typed[t] for t in net.TIE_TYPES},
-               **ii_row, diagnosed=sum(a.hiv.dx for a in HIV.agents), alert_month=alert_month,
-               on_art=sum(a.haart.active for a in pop.all_agents))
+    main_typed = {
+        t: sum(1 for a, _, u in edges if u == t and a in main) for t in net.TIE_TYPES
+    }
+    row.update(
+        injection_acts=injection_acts,
+        isolated=len(people) - row["people"],
+        pwid=sum(p[2] for p in people),
+        male=sum(p[1] == "M" for p in people),
+        network_attempts=network.attempts,
+        **{f"ties_{TIE_COLUMNS[t]}": typed[t] for t in net.TIE_TYPES},
+        **{f"main_ties_{TIE_COLUMNS[t]}": main_typed[t] for t in net.TIE_TYPES},
+        **ii_row,
+        diagnosed=sum(a.hiv.dx for a in HIV.agents),
+        alert_month=alert_month,
+        on_art=sum(a.haart.active for a in pop.all_agents),
+    )
     return row
 
 
 # ---------------------------------------------------------------- calibration
 def summarize(acts, cases, step):
     cases = np.asarray(cases, dtype=float)
-    return dict(round=step, injection_acts=acts, runs=len(cases), mean_cases=float(cases.mean()),
-                se_mean=float(cases.std(ddof=1) / np.sqrt(len(cases))),
-                median_cases=float(np.median(cases)), sd_cases=float(cases.std(ddof=1)),
-                below_20_share=float((cases < 20).mean()), min_cases=int(cases.min()),
-                max_cases=int(cases.max()))
+    return dict(
+        round=step,
+        injection_acts=acts,
+        runs=len(cases),
+        mean_cases=float(cases.mean()),
+        se_mean=float(cases.std(ddof=1) / np.sqrt(len(cases))),
+        median_cases=float(np.median(cases)),
+        sd_cases=float(cases.std(ddof=1)),
+        below_20_share=float((cases < 20).mean()),
+        min_cases=int(cases.min()),
+        max_cases=int(cases.max()),
+    )
 
 
 def next_grid_value(points):
@@ -362,7 +449,9 @@ def next_grid_value(points):
     if loose1 != loose2:
         aim = np.sign(m1 if loose1 else m2) * CALIBRATION_TOLERANCE / 2
     x = x1 + (x2 - x1) * (aim - m1) / (m2 - m1)
-    x = round(float(np.clip(x, x1 + 0.1 * (x2 - x1), x2 - 0.1 * (x2 - x1))), GRID_DECIMALS)
+    x = round(
+        float(np.clip(x, x1 + 0.1 * (x2 - x1), x2 - 0.1 * (x2 - x1))), GRID_DECIMALS
+    )
     return None if x in points or not x1 < x < x2 else x
 
 
@@ -378,8 +467,9 @@ def _quiet():
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--runs", type=int, default=1000)
     parser.add_argument("--calibration-runs", type=int, default=500)
     parser.add_argument("--workers", type=int, default=min(6, os.cpu_count() or 1))
@@ -391,26 +481,49 @@ def main():
     os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
     os.environ.setdefault("OMP_NUM_THREADS", "1")
     context = multiprocessing.get_context("spawn")
-    with ProcessPoolExecutor(args.workers, mp_context=context, initializer=_quiet) as pool:
+    with ProcessPoolExecutor(
+        args.workers, mp_context=context, initializer=_quiet
+    ) as pool:
+
         def cases_at(acts):
-            jobs = [(CALIBRATION_SEED + i, acts, False) for i in range(args.calibration_runs)]
-            return [r["cases_including_initial"] for r in pool.map(simulate, jobs, chunksize=4)]
+            jobs = [
+                (CALIBRATION_SEED + i, acts, False)
+                for i in range(args.calibration_runs)
+            ]
+            return [
+                r["cases_including_initial"]
+                for r in pool.map(simulate, jobs, chunksize=4)
+            ]
 
         calibration, points, pending = [], {}, list(INITIAL_GRID)
         while pending:
             for acts in pending:
-                calibration.append(summarize(acts, cases_at(acts), len(calibration) + 1))
+                calibration.append(
+                    summarize(acts, cases_at(acts), len(calibration) + 1)
+                )
                 points[acts] = calibration[-1][TARGET_STATISTIC]
                 print(f"Calibration {calibration[-1]}", flush=True)
             following = next_grid_value(points)
-            pending = [following] if following is not None and len(points) < MAX_GRID_VALUES else []
-        chosen = min(calibration, key=lambda r: (abs(r[TARGET_STATISTIC] - TARGET), r["injection_acts"]))
+            pending = (
+                [following]
+                if following is not None and len(points) < MAX_GRID_VALUES
+                else []
+            )
+        chosen = min(
+            calibration,
+            key=lambda r: (abs(r[TARGET_STATISTIC] - TARGET), r["injection_acts"]),
+        )
         for r in calibration:
             r["chosen"] = int(r is chosen)
         print(f"Calibration selected {chosen}", flush=True)
-        jobs = [(EVALUATION_SEED + i, chosen["injection_acts"], True) for i in range(args.runs)]
+        jobs = [
+            (EVALUATION_SEED + i, chosen["injection_acts"], True)
+            for i in range(args.runs)
+        ]
         runs = list(pool.map(simulate, jobs, chunksize=4))
-    final = summarize(chosen["injection_acts"], [r["cases_including_initial"] for r in runs], 0)
+    final = summarize(
+        chosen["injection_acts"], [r["cases_including_initial"] for r in runs], 0
+    )
     print(f"Evaluation {final}", flush=True)
     write_csv(args.out / "calibration.csv", calibration)
     write_csv(args.out / "runs.csv", runs)

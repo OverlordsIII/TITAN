@@ -95,7 +95,10 @@ N_KEEP = 1000
 PEOPLE_RANGE, TIES_RANGE = net.PEOPLE_RANGE, net.TIES_RANGE
 INITIAL_GRID = (2.5, 3.0, 3.5, 4.0, 4.5, 5.0)
 GRID_STEP, GRID_DECIMALS = 0.05, 2
-CALIBRATION_SEED, EVALUATION_SEED = 10_000_000, 1  # network/run seeds start here (TITAN: 0 = random)
+CALIBRATION_SEED, EVALUATION_SEED = (
+    10_000_000,
+    1,
+)  # network/run seeds start here (TITAN: 0 = random)
 NETWORK_STREAM = 440
 RELATIONSHIP_DURATION = MONTHS + 1
 SEX_TYPE = {"M": "HM", "F": "HF"}
@@ -111,7 +114,9 @@ def _transmission_2019(self, model, interaction, partner, num_acts):
     """Probability that this (infected) agent infects partner over num_acts acts."""
     haart = self.agent.haart
     p = TRANSMISSION_2019[interaction][haart.level if haart.active else 0]
-    if self.get_acute_status(model.time):  # hiv.acute.duration = 1: month of infection and next
+    if self.get_acute_status(
+        model.time
+    ):  # hiv.acute.duration = 1: month of infection and next
         p *= ACUTE_FACTOR
     if self.dx:
         p *= 1 - DX_REDUCTION_2019
@@ -134,7 +139,13 @@ def _injection_acts(cls, model, rel):
         return 0
     source = a1 if a1.hiv.active else a2
     mean = model.params.demographics.white.sex_type[source.sex_type].injection.num_acts
-    acts = max(1, poisson(model.np_random, mean * model.calibration.injection.act * source.act_multiplier))
+    acts = max(
+        1,
+        poisson(
+            model.np_random,
+            mean * model.calibration.injection.act * source.act_multiplier,
+        ),
+    )
     shared = acts
     for _ in range(acts):
         if model.run_random.random() > SHARED_FRACTION:
@@ -168,23 +179,42 @@ def base_params(injection_acts):
             "ppl": share,
             "injection": {"num_acts": injection_acts, "unsafe_prob": SHARED_FRACTION},
             "drug_type": {
-                group: {"ppl": fraction, "hiv": {"init": 0.0, "dx": {"prob": TEST_BASE}},
-                        "haart": {"cap": ART_CAP[sex], "adherence": {"prob": ART_ADHERENT}}}
+                group: {
+                    "ppl": fraction,
+                    "hiv": {"init": 0.0, "dx": {"prob": TEST_BASE}},
+                    "haart": {"cap": ART_CAP[sex], "adherence": {"prob": ART_ADHERENT}},
+                }
                 for group, fraction in [("Inj", 0.847), ("None", 0.153)]
             },
             "safe_sex": {bond: {"prob": 0.0} for bond in ("Sex", "Inj", "SexInj")},
         }
-    sex_frequency = {"type": "distribution", "distribution": {
-        "dist_type": "poisson", "vars": {1: {"value": SEX_ACTS, "value_type": "float"}}}}
+    sex_frequency = {
+        "type": "distribution",
+        "distribution": {
+            "dist_type": "poisson",
+            "vars": {1: {"value": SEX_ACTS, "value_type": "float"}},
+        },
+    }
     overlay = {
         "model": {"time": {"num_steps": MONTHS, "burn_steps": 0, "steps_per_year": 12}},
-        "features": {"agent_zero": True, "static_network": True, "exit_enter": False,
-                     "timeline_scaling": False, "syringe_services": False,
-                     "partner_tracing": False},
-        "agent_zero": {"num_partners": ZERO_MIN_PARTNERS, "interaction_type": "injection",
-                       "start_time": 1, "fallback": False},
+        "features": {
+            "agent_zero": True,
+            "static_network": True,
+            "exit_enter": False,
+            "timeline_scaling": False,
+            "syringe_services": False,
+            "partner_tracing": False,
+        },
+        "agent_zero": {
+            "num_partners": ZERO_MIN_PARTNERS,
+            "interaction_type": "injection",
+            "start_time": 1,
+            "fallback": False,
+        },
         "hiv": {"acute": {"duration": 1}},
-        "partnership": {"sex": {"frequency": {"Sex": sex_frequency, "SexInj": sex_frequency}}},
+        "partnership": {
+            "sex": {"frequency": {"Sex": sex_frequency, "SexInj": sex_frequency}}
+        },
         "demographics": {"white": {"sex_type": strata}},
         "outputs": {"reports": [], "logging": {"level": "ERROR"}},
         "haart": {"use_cap": True},
@@ -193,7 +223,9 @@ def base_params(injection_acts):
         filename = Path(directory) / "cohort.yml"
         filename.write_text(yaml.safe_dump(overlay))
         with redirect_stdout(io.StringIO()):
-            return create_params("scott", str(filename), directory, error_on_unused=True)
+            return create_params(
+                "scott", str(filename), directory, error_on_unused=True
+            )
 
 
 def make_model(seed, injection_acts):
@@ -213,15 +245,32 @@ def check_titan_defaults(params):
     """Fail if a TITAN setting relied on above is not the one in use."""
     f = params.features
     assert f.static_network and f.haart and f.agent_zero
-    assert not (f.exit_enter or f.prep or f.incar or f.syringe_services or f.partner_tracing
-                or f.timeline_scaling or f.high_risk or f.vaccine)
+    assert not (
+        f.exit_enter
+        or f.prep
+        or f.incar
+        or f.syringe_services
+        or f.partner_tracing
+        or f.timeline_scaling
+        or f.high_risk
+        or f.vaccine
+    )
     assert params.model.time.burn_steps == 0 and params.model.time.num_steps == MONTHS
-    assert {b: list(v.acts_allowed) for b, v in params.classes.bond_types.items()} == BOND_ACTS
-    assert params.hiv.acute.infectivity == ACUTE_FACTOR and params.hiv.acute.duration == 1
+    assert {
+        b: list(v.acts_allowed) for b, v in params.classes.bond_types.items()
+    } == BOND_ACTS
+    assert (
+        params.hiv.acute.infectivity == ACUTE_FACTOR and params.hiv.acute.duration == 1
+    )
     assert params.hiv.dx.risk_reduction.injection == 0 and params.haart.use_cap
     z = params.agent_zero
-    assert (z.num_partners, z.interaction_type, z.start_time, z.fallback, z.exposure) == (
-        ZERO_MIN_PARTNERS, "injection", 1, False, "hiv")
+    assert (
+        z.num_partners,
+        z.interaction_type,
+        z.start_time,
+        z.fallback,
+        z.exposure,
+    ) == (ZERO_MIN_PARTNERS, "injection", 1, False, "hiv")
     c = params.calibration
     assert c.injection.act == c.sex.act == c.haart.coverage == 1.0
     for sex in ("HM", "HF"):
@@ -230,9 +279,14 @@ def check_titan_defaults(params):
         assert stratum.injection.unsafe_prob == SHARED_FRACTION
         for group in stratum.drug_type.values():
             assert group.hiv.init == 0 and group.hiv.dx.prob == TEST_BASE
-            assert group.haart.cap == ART_CAP[sex] and group.haart.adherence.prob == ART_ADHERENT
+            assert (
+                group.haart.cap == ART_CAP[sex]
+                and group.haart.adherence.prob == ART_ADHERENT
+            )
             assert group.haart.discontinue == 0  # ART level never changes once assigned
-            assert group.haart.adherence.discontinue == group.haart.adherence.become == 0
+            assert (
+                group.haart.adherence.discontinue == group.haart.adherence.become == 0
+            )
     for bond in ("Sex", "SexInj"):
         frequency = params.partnership.sex.frequency[bond].distribution
         assert frequency.dist_type == "poisson" and frequency.vars[1].value == SEX_ACTS
@@ -251,12 +305,17 @@ def network_metrics(graph, components):
     mean_distance = float(distances.sum() / (n * (n - 1)))
     # Each shortest path contributes one unit per interior vertex, so this is the mean
     # normalized betweenness of a connected graph.
-    return dict(components=len(components), main_size=n, density=nx.density(largest),
-                betweenness=(mean_distance - 1) / (n - 2), distance=mean_distance,
-                diameter=int(distances.max()),
-                centralization=float((degrees.max() - degrees).sum() / ((n - 1) * (n - 2))),
-                two_core=sum(k == 2 for k in nx.core_number(largest).values()) / n,
-                transitivity=nx.transitivity(largest))
+    return dict(
+        components=len(components),
+        main_size=n,
+        density=nx.density(largest),
+        betweenness=(mean_distance - 1) / (n - 2),
+        distance=mean_distance,
+        diameter=int(distances.max()),
+        centralization=float((degrees.max() - degrees).sum() / ((n - 1) * (n - 2))),
+        two_core=sum(k == 2 for k in nx.core_number(largest).values()) / n,
+        transitivity=nx.transitivity(largest),
+    )
 
 
 def typed_degree(edges, node):
@@ -277,19 +336,27 @@ def initial_case_row(main_graph, ii, edges, sex):
         eigenvector = float("nan")
     core = nx.core_number(main_graph)[ii]
     degree = typed_degree(edges, ii)
-    return dict(ii_id=ii, ii_sex=sex, ii_degree=main_graph.degree(ii),
-                ii_degree_centrality=main_graph.degree(ii) / (n - 1),
-                ii_betweenness=nx.betweenness_centrality(main_graph)[ii],
-                ii_closeness=nx.closeness_centrality(main_graph, u=ii), ii_eigenvector=eigenvector,
-                ii_eccentricity=max(distances.values()),
-                ii_mean_distance=sum(distances.values()) / (n - 1),
-                ii_core_number=core, ii_two_core=int(core == 2),
-                **{f"ii_{TIE_COLUMNS[t]}_degree": degree[t] for t in net.TIE_TYPES})
+    return dict(
+        ii_id=ii,
+        ii_sex=sex,
+        ii_degree=main_graph.degree(ii),
+        ii_degree_centrality=main_graph.degree(ii) / (n - 1),
+        ii_betweenness=nx.betweenness_centrality(main_graph)[ii],
+        ii_closeness=nx.closeness_centrality(main_graph, u=ii),
+        ii_eigenvector=eigenvector,
+        ii_eccentricity=max(distances.values()),
+        ii_mean_distance=sum(distances.values()) / (n - 1),
+        ii_core_number=core,
+        ii_two_core=int(core == 2),
+        **{f"ii_{TIE_COLUMNS[t]}_degree": degree[t] for t in net.TIE_TYPES},
+    )
 
 
 def titan_edges(pop):
-    return sorted((min(r.agent1.id, r.agent2.id), max(r.agent1.id, r.agent2.id), r.bond_type)
-                  for r in pop.relationships)
+    return sorted(
+        (min(r.agent1.id, r.agent2.id), max(r.agent1.id, r.agent2.id), r.bond_type)
+        for r in pop.relationships
+    )
 
 
 # ---------------------------------------------------------------- one run
@@ -311,17 +378,26 @@ def simulate(job):
     people, edges = network.people, network.edges
     model = make_model(seed, injection_acts)
     check_titan_defaults(model.params)
-    model.params.hiv.dx.risk_reduction.sex = 0.0  # 2019: diagnosis does not change condom use
+    model.params.hiv.dx.risk_reduction.sex = (
+        0.0  # 2019: diagnosis does not change condom use
+    )
     pop = model.pop
     assert pop.all_agents.num_members() == 0 and not pop.relationships
     model.params.model.num_pop = len(people)
     (location,) = pop.geography.locations.values()
     (race,) = model.params.classes.races
-    multipliers = np.random.default_rng([seed, 7]).exponential(ACT_MEDIAN_SCALE, len(people))
+    multipliers = np.random.default_rng([seed, 7]).exponential(
+        ACT_MEDIAN_SCALE, len(people)
+    )
     agents = []
     for (pid, sex, pwid), mult in zip(people, multipliers):
-        agent = pop.create_agent(location, race, model.time, sex_type=SEX_TYPE[sex],
-                                 drug_type="Inj" if pwid else "None")
+        agent = pop.create_agent(
+            location,
+            race,
+            model.time,
+            sex_type=SEX_TYPE[sex],
+            drug_type="Inj" if pwid else "None",
+        )
         assert agent.id == pid
         agent.act_multiplier = float(mult)
         for bond in agent.partners:  # switch TITAN's own partner targets off
@@ -330,7 +406,9 @@ def simulate(job):
         pop.add_agent(agent)
         agents.append(agent)
     for a, b, tie in edges:
-        pop.add_relationship(Relationship(agents[a], agents[b], RELATIONSHIP_DURATION, bond_type=tie))
+        pop.add_relationship(
+            Relationship(agents[a], agents[b], RELATIONSHIP_DURATION, bond_type=tie)
+        )
     pop.update_agent_components()
     expected = sorted((min(a, b), max(a, b), tie) for a, b, tie in edges)
     assert titan_edges(pop) == expected and pop.graph.number_of_edges() == len(edges)
@@ -338,7 +416,9 @@ def simulate(job):
     graph = net.to_graph(network)
     components = [c for c in nx.connected_components(graph) if len(c) > 1]
     main = max(components, key=len)
-    row = dict(seed=seed, people=sum(map(len, components)), ties=graph.number_of_edges())
+    row = dict(
+        seed=seed, people=sum(map(len, components)), ties=graph.number_of_edges()
+    )
     assert net.accepted(row["people"], row["ties"])
     if describe:
         row.update(network_metrics(graph, components))
@@ -362,29 +442,45 @@ def simulate(job):
     assert ii in main and people[ii][2]
     assert model.time == MONTHS and len(pop.all_agents.members) == len(people)
     assert titan_edges(pop) == expected
-    row.update(months=model.time, cases_including_initial=len(HIV.agents), ii_id=ii,
-               majority_treated_months=treated_major, majority_diagnosed_months=diagnosed_major)
+    row.update(
+        months=model.time,
+        cases_including_initial=len(HIV.agents),
+        ii_id=ii,
+        majority_treated_months=treated_major,
+        majority_diagnosed_months=diagnosed_major,
+    )
     if not describe:
         return row
     typed = {t: sum(1 for *_, u in edges if u == t) for t in net.TIE_TYPES}
-    main_typed = {t: sum(1 for a, _, u in edges if u == t and a in main) for t in net.TIE_TYPES}
-    row.update(injection_acts=injection_acts, isolated=len(people) - row["people"],
-               pwid=sum(p[2] for p in people), male=sum(p[1] == "M" for p in people),
-               ii_act_multiplier=agents[ii].act_multiplier,
-               **{f"ties_{TIE_COLUMNS[t]}": typed[t] for t in net.TIE_TYPES},
-               **{f"main_ties_{TIE_COLUMNS[t]}": main_typed[t] for t in net.TIE_TYPES},
-               **initial_case_row(graph.subgraph(main).copy(), ii, edges, people[ii][1]),
-               diagnosed=sum(a.hiv.dx for a in HIV.agents), alert_month=alert_month,
-               on_art=sum(a.haart.active for a in pop.all_agents))
+    main_typed = {
+        t: sum(1 for a, _, u in edges if u == t and a in main) for t in net.TIE_TYPES
+    }
+    row.update(
+        injection_acts=injection_acts,
+        isolated=len(people) - row["people"],
+        pwid=sum(p[2] for p in people),
+        male=sum(p[1] == "M" for p in people),
+        ii_act_multiplier=agents[ii].act_multiplier,
+        **{f"ties_{TIE_COLUMNS[t]}": typed[t] for t in net.TIE_TYPES},
+        **{f"main_ties_{TIE_COLUMNS[t]}": main_typed[t] for t in net.TIE_TYPES},
+        **initial_case_row(graph.subgraph(main).copy(), ii, edges, people[ii][1]),
+        diagnosed=sum(a.hiv.dx for a in HIV.agents),
+        alert_month=alert_month,
+        on_art=sum(a.haart.active for a in pop.all_agents),
+    )
     return row
 
 
 def accepted_seeds(start, count):
     """The first `count` seeds from `start` whose networks pass the filter, and the pass rate."""
     seeds, tried = [], 0
-    with ProcessPoolExecutor(min(16, os.cpu_count() or 1), mp_context=multiprocessing.get_context("spawn")) as pool:
+    with ProcessPoolExecutor(
+        min(16, os.cpu_count() or 1), mp_context=multiprocessing.get_context("spawn")
+    ) as pool:
         while len(seeds) < count:
-            block = list(range(start + tried, start + tried + 2 * (count - len(seeds)) + 16))
+            block = list(
+                range(start + tried, start + tried + 2 * (count - len(seeds)) + 16)
+            )
             for s, ok in zip(block, pool.map(_passes, block, chunksize=16)):
                 tried += 1
                 if ok:
@@ -408,10 +504,18 @@ def s7_chi2(cases):
 
 def summarize(acts, cases, step):
     cases = np.asarray(cases, dtype=float)
-    return dict(round=step, injection_acts=acts, runs=len(cases), s7_chi2=s7_chi2(cases),
-                median_cases=float(np.median(cases)), mean_cases=float(cases.mean()),
-                sd_cases=float(cases.std(ddof=1)), below_20_share=float((cases < 20).mean()),
-                min_cases=int(cases.min()), max_cases=int(cases.max()))
+    return dict(
+        round=step,
+        injection_acts=acts,
+        runs=len(cases),
+        s7_chi2=s7_chi2(cases),
+        median_cases=float(np.median(cases)),
+        mean_cases=float(cases.mean()),
+        sd_cases=float(cases.std(ddof=1)),
+        below_20_share=float((cases < 20).mean()),
+        min_cases=int(cases.min()),
+        max_cases=int(cases.max()),
+    )
 
 
 def write_csv(path, rows):
@@ -426,12 +530,15 @@ def _quiet():
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--runs", type=int, default=N_KEEP)
     parser.add_argument("--calibration-runs", type=int, default=2000)
     parser.add_argument("--workers", type=int, default=min(16, os.cpu_count() or 1))
-    parser.add_argument("--acts", type=float, help="skip calibration and use this value")
+    parser.add_argument(
+        "--acts", type=float, help="skip calibration and use this value"
+    )
     parser.add_argument("--out", type=Path, default=HERE / "output")
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
@@ -439,29 +546,43 @@ def main():
     os.environ["PYTHONHASHSEED"] = "0"  # inherited by the spawned workers
     os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
     os.environ.setdefault("OMP_NUM_THREADS", "1")
-    calibration_seeds, calibration_rate = accepted_seeds(CALIBRATION_SEED, args.calibration_runs)
+    calibration_seeds, calibration_rate = accepted_seeds(
+        CALIBRATION_SEED, args.calibration_runs
+    )
     seeds, pass_rate = accepted_seeds(EVALUATION_SEED, args.runs)
     print(f"Filter pass rate {pass_rate:.3f} (authors 1163/2000 = 0.582)", flush=True)
     context = multiprocessing.get_context("spawn")
-    with ProcessPoolExecutor(args.workers, mp_context=context, initializer=_quiet) as pool:
+    with ProcessPoolExecutor(
+        args.workers, mp_context=context, initializer=_quiet
+    ) as pool:
+
         def cases_at(acts):
             jobs = [(s, acts, False) for s in calibration_seeds]
-            return [r["cases_including_initial"] for r in pool.map(simulate, jobs, chunksize=4)]
+            return [
+                r["cases_including_initial"]
+                for r in pool.map(simulate, jobs, chunksize=4)
+            ]
 
         calibration = []
         if args.acts is None:
             points = {}
             for acts in INITIAL_GRID:
-                calibration.append(summarize(acts, cases_at(acts), len(calibration) + 1))
+                calibration.append(
+                    summarize(acts, cases_at(acts), len(calibration) + 1)
+                )
                 points[acts] = calibration[-1]["s7_chi2"]
                 print(f"Calibration {calibration[-1]}", flush=True)
             # refine around the best grid value in GRID_STEP increments
             best = min(points, key=points.get)
-            for acts in np.round(np.arange(best - 0.4, best + 0.4 + 1e-9, GRID_STEP), GRID_DECIMALS):
+            for acts in np.round(
+                np.arange(best - 0.4, best + 0.4 + 1e-9, GRID_STEP), GRID_DECIMALS
+            ):
                 acts = float(acts)
                 if acts in points or acts <= 0:
                     continue
-                calibration.append(summarize(acts, cases_at(acts), len(calibration) + 1))
+                calibration.append(
+                    summarize(acts, cases_at(acts), len(calibration) + 1)
+                )
                 points[acts] = calibration[-1]["s7_chi2"]
                 print(f"Calibration {calibration[-1]}", flush=True)
             # the chi-square curve is flat near its minimum: take the vertex of a quadratic fitted to
@@ -469,9 +590,14 @@ def main():
             best = min(points, key=points.get)
             near = sorted(x for x in points if abs(x - best) <= 0.25 + 1e-9)
             a, b, _ = np.polyfit(near, [points[x] for x in near], 2)
-            vertex = round(float(np.clip(-b / (2 * a), near[0], near[-1])) if a > 0 else best, GRID_DECIMALS)
+            vertex = round(
+                float(np.clip(-b / (2 * a), near[0], near[-1])) if a > 0 else best,
+                GRID_DECIMALS,
+            )
             if vertex not in points:
-                calibration.append(summarize(vertex, cases_at(vertex), len(calibration) + 1))
+                calibration.append(
+                    summarize(vertex, cases_at(vertex), len(calibration) + 1)
+                )
                 points[vertex] = calibration[-1]["s7_chi2"]
                 print(f"Calibration {calibration[-1]}", flush=True)
             chosen = next(r for r in calibration if r["injection_acts"] == vertex)

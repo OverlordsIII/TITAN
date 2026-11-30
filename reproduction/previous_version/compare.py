@@ -40,8 +40,17 @@ OUTBREAK = [  # statistic, published value, kind
 ]
 SIZE = [("people", 421.0, 6.6), ("ties", 950.0, 38.5)]  # supplement, accepted networks
 FIGURE3_SIGN = {"density": 1, "betweenness": -1, "distance": -1, "diameter": -1}
-FIGURE3 = ["components", "main_size", "density", "betweenness", "distance", "diameter",
-           "centralization", "two_core", "transitivity"]
+FIGURE3 = [
+    "components",
+    "main_size",
+    "density",
+    "betweenness",
+    "distance",
+    "diameter",
+    "centralization",
+    "two_core",
+    "transitivity",
+]
 FIGURE4 = {  # Figure 4 panel: (runs.csv column, stated sign)
     "betweenness of the initial infection": ("ii_betweenness", 1),
     "degree centrality of the initial infection": ("ii_degree_centrality", 1),
@@ -54,7 +63,13 @@ FIGURE4 = {  # Figure 4 panel: (runs.csv column, stated sign)
 
 
 def grade(error, reproduced, partial):
-    return "reproduced" if error <= reproduced else "partial" if error <= partial else "not reproduced"
+    return (
+        "reproduced"
+        if error <= reproduced
+        else "partial"
+        if error <= partial
+        else "not reproduced"
+    )
 
 
 def s7_distance(cases):
@@ -69,26 +84,54 @@ def s7_distance(cases):
 def outbreak(runs, label, calibrated):
     cases = runs["cases_including_initial"].to_numpy(float)
     big = cases >= 20
-    values = dict(mean=cases.mean(), median=np.median(cases), sd=cases.std(ddof=1),
-                  minimum=cases.min(), maximum=cases.max(), below_20_share=(~big).mean(),
-                  mean_of_runs_20_plus=cases[big].mean())
+    values = dict(
+        mean=cases.mean(),
+        median=np.median(cases),
+        sd=cases.std(ddof=1),
+        minimum=cases.min(),
+        maximum=cases.max(),
+        below_20_share=(~big).mean(),
+        mean_of_runs_20_plus=cases[big].mean(),
+    )
     if "majority_treated_months" in runs:
-        treated = runs["majority_treated_months"].to_numpy(float) / runs["months"].to_numpy(float)
-        values.update(majority_treated_time_below_20=treated[~big].mean(),
-                      majority_treated_time_20_plus=treated[big].mean())
+        treated = runs["majority_treated_months"].to_numpy(float) / runs[
+            "months"
+        ].to_numpy(float)
+        values.update(
+            majority_treated_time_below_20=treated[~big].mean(),
+            majority_treated_time_20_plus=treated[big].mean(),
+        )
     rows = []
     for name, published, kind in OUTBREAK:
         if name not in values:
             continue
         if kind == "points":
-            error, verdict = abs(values[name] - published), grade(abs(values[name] - published), .05, .10)
+            error, verdict = abs(values[name] - published), grade(
+                abs(values[name] - published), 0.05, 0.10
+            )
         else:
             error = abs(values[name] / published - 1)
-            verdict = grade(error, .10, .25)
-        rows.append(dict(engine=label, statistic=name, published=published, simulated=values[name],
-                         error=error, verdict="calibration target" if name == calibrated else verdict))
-    rows.append(dict(engine=label, statistic="figure_s7_distance", published=0.0,
-                     simulated=s7_distance(cases), error=np.nan, verdict="lower is closer"))
+            verdict = grade(error, 0.10, 0.25)
+        rows.append(
+            dict(
+                engine=label,
+                statistic=name,
+                published=published,
+                simulated=values[name],
+                error=error,
+                verdict="calibration target" if name == calibrated else verdict,
+            )
+        )
+    rows.append(
+        dict(
+            engine=label,
+            statistic="figure_s7_distance",
+            published=0.0,
+            simulated=s7_distance(cases),
+            error=np.nan,
+            verdict="lower is closer",
+        )
+    )
     return rows
 
 
@@ -97,23 +140,41 @@ def table2(runs, label):
     rows = []
     for name, mean, sd in SIZE:
         z = abs(runs[name].mean() - mean) / sd
-        rows.append(dict(engine=label, metric=name, published_mean=mean, published_sd=sd,
-                         simulated_mean=runs[name].mean(), simulated_sd=runs[name].std(ddof=1),
-                         z=z, verdict=grade(z, 1, 2)))
+        rows.append(
+            dict(
+                engine=label,
+                metric=name,
+                published_mean=mean,
+                published_sd=sd,
+                simulated_mean=runs[name].mean(),
+                simulated_sd=runs[name].std(ddof=1),
+                z=z,
+                verdict=grade(z, 1, 2),
+            )
+        )
     for name, row in published.iterrows():
         if name not in runs:
             continue
         z = abs(runs[name].mean() - row["mean"]) / row["sd"]
-        rows.append(dict(engine=label, metric=name, published_mean=row["mean"], published_sd=row["sd"],
-                         simulated_mean=runs[name].mean(), simulated_sd=runs[name].std(ddof=1),
-                         z=z, verdict=grade(z, 1, 2)))
+        rows.append(
+            dict(
+                engine=label,
+                metric=name,
+                published_mean=row["mean"],
+                published_sd=row["sd"],
+                simulated_mean=runs[name].mean(),
+                simulated_sd=runs[name].std(ddof=1),
+                z=z,
+                verdict=grade(z, 1, 2),
+            )
+        )
     return rows
 
 
 def regression(runs, column, sign, label, panel):
     x, y = runs[column].to_numpy(float), runs["cases_including_initial"].to_numpy(float)
     fit = stats.linregress(x, y)
-    half = stats.t.ppf(.975, len(x) - 2) * fit.stderr
+    half = stats.t.ppf(0.975, len(x) - 2) * fit.stderr
     lower, upper = fit.slope - half, fit.slope + half
     if sign is None:
         verdict = "direction not stated"
@@ -121,15 +182,30 @@ def regression(runs, column, sign, label, panel):
         verdict = "reproduced" if lower > 0 or upper < 0 else "partial"
     else:
         verdict = "not reproduced"
-    return dict(engine=label, panel=panel, column=column, stated_sign=sign or "", slope=fit.slope,
-                lower_95=lower, upper_95=upper, p_value=fit.pvalue, r_squared=fit.rvalue ** 2,
-                verdict=verdict)
+    return dict(
+        engine=label,
+        panel=panel,
+        column=column,
+        stated_sign=sign or "",
+        slope=fit.slope,
+        lower_95=lower,
+        upper_95=upper,
+        p_value=fit.pvalue,
+        r_squared=fit.rvalue**2,
+        verdict=verdict,
+    )
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("runs", nargs="*", default=[f"main={HERE / 'output' / 'runs.csv'}@median"],
-                        help="label=path/to/runs.csv@calibrated statistic (mean or median)")
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        "runs",
+        nargs="*",
+        default=[f"main={HERE / 'output' / 'runs.csv'}@median"],
+        help="label=path/to/runs.csv@calibrated statistic (mean or median)",
+    )
     parser.add_argument("--out", type=Path, default=HERE / "output" / "comparison")
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
@@ -140,14 +216,22 @@ def main():
         runs = pd.read_csv(path)
         tables["outbreak"] += outbreak(runs, label, calibrated)
         tables["table2"] += table2(runs, label)
-        tables["figure3"] += [regression(runs, m, FIGURE3_SIGN.get(m), label, m)
-                              for m in FIGURE3 if m in runs]
-        tables["figure4"] += [regression(runs, c, s, label, panel)
-                              for panel, (c, s) in FIGURE4.items() if c in runs]
+        tables["figure3"] += [
+            regression(runs, m, FIGURE3_SIGN.get(m), label, m)
+            for m in FIGURE3
+            if m in runs
+        ]
+        tables["figure4"] += [
+            regression(runs, c, s, label, panel)
+            for panel, (c, s) in FIGURE4.items()
+            if c in runs
+        ]
     for name, rows in tables.items():
         frame = pd.DataFrame(rows)
         frame.to_csv(args.out / f"{name}.csv", index=False)
-        print(f"\n{name}\n{frame.to_string(index=False, float_format=lambda v: f'{v:.4g}')}")
+        print(
+            f"\n{name}\n{frame.to_string(index=False, float_format=lambda v: f'{v:.4g}')}"
+        )
 
 
 if __name__ == "__main__":
