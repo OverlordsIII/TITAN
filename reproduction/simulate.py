@@ -60,6 +60,11 @@ import numpy as np
 import yaml
 from scipy.sparse.csgraph import shortest_path
 
+
+
+
+
+
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
 sys.path.insert(0, str(REPO))  # this repository's titan package, not an installed copy
@@ -74,6 +79,11 @@ from titan.features.haart import HAART  # noqa: E402
 from titan.interactions.injection import Injection  # noqa: E402
 from titan.model import TITAN  # noqa: E402
 from titan.parse_params import create_params  # noqa: E402
+
+
+from titan.distributions import poisson, set_value
+#Richard: added this import so new ties' durations would be drawn from the same distribution as initial ties.
+
 
 assert Path(titan.__file__).resolve().is_relative_to(REPO), titan.__file__
 
@@ -178,9 +188,11 @@ def base_params(injection_acts):
         "dist_type": "poisson", "vars": {1: {"value": SEX_ACTS, "value_type": "float"}}}}
     overlay = {
         "model": {"time": {"num_steps": MONTHS, "burn_steps": 0, "steps_per_year": 12}},
-        "features": {"agent_zero": True, "static_network": True, "exit_enter": False,
+        "features": {"agent_zero": True, "static_network": False, "exit_enter": False,
                      "timeline_scaling": False, "syringe_services": False,
-                     "partner_tracing": False},
+                     "partner_tracing": False}, 
+                     # Richard: Here, I changed "static_network": True to False since
+                     #this allows for the addition of new ties.
         "agent_zero": {"num_partners": ZERO_MIN_PARTNERS, "interaction_type": "injection",
                        "start_time": 1, "fallback": False},
         "hiv": {"acute": {"duration": 1}},
@@ -212,7 +224,7 @@ def make_model(seed, injection_acts):
 def check_titan_defaults(params):
     """Fail if a TITAN setting relied on above is not the one in use."""
     f = params.features
-    assert f.static_network and f.haart and f.agent_zero
+    assert f.haart and f.agent_zero
     assert not (f.exit_enter or f.prep or f.incar or f.syringe_services or f.partner_tracing
                 or f.timeline_scaling or f.high_risk or f.vaccine)
     assert params.model.time.burn_steps == 0 and params.model.time.num_steps == MONTHS
@@ -303,6 +315,13 @@ def network_for(seed):
     return net.build(np.random.default_rng([seed, NETWORK_STREAM]), _steps())
 
 
+def draw_duration(rand_gen, dur_param):
+    bins = list(dur_param.bins.values())
+    chosen = rand_gen.choices(bins, weights=[b.prob for b in bins], k=1)[0]
+    return int(rand_gen.randint(int(chosen.min), int(chosen.max)))
+#Richard: This function just allows us to select relationship durations according to the bins. This is how the relationship durations
+#are initially done, but in order to have new ties follow the same rule, I needed to add this function used in simulate(job).
+
 def simulate(job):
     """One run on an accepted network: TITAN agents and ties, agent zero, 60 months."""
     seed, injection_acts, describe = job
@@ -324,16 +343,25 @@ def simulate(job):
                                  drug_type="Inj" if pwid else "None")
         assert agent.id == pid
         agent.act_multiplier = float(mult)
-        for bond in agent.partners:  # switch TITAN's own partner targets off
-            agent.mean_num_partners[bond] = agent.target_partners[bond] = 0
-            pop.partnerable_agents[bond].discard(agent)
+        #for bond in agent.partners:  # switch TITAN's own partner targets off
+            #agent.mean_num_partners[bond] = agent.target_partners[bond] = 0
+            #pop.partnerable_agents[bond].discard(agent)
+        #Richard: I commented the above for loop out because it switches TITAN's partner seeking behavior off. Since we want to
+        #Add new ties as we run the model, getting rid of this a good idea.
         pop.add_agent(agent)
         agents.append(agent)
+
     for a, b, tie in edges:
-        pop.add_relationship(Relationship(agents[a], agents[b], RELATIONSHIP_DURATION, bond_type=tie))
+        duration = draw_duration(model.run_random, model.params.partnership.duration[tie][race])
+        pop.add_relationship(Relationship(agents[a], agents[b], duration, bond_type=tie))
+        #Richard: This sets up the initial ties in the network. Where the duration is, it used to just be a static 61, making 
+        #all ties last for the whole duration. This allows for ties to dissolve over time. The durations of these ties is
+        #chosen according to bins and probabilities in partnership.yml
+
     pop.update_agent_components()
     expected = sorted((min(a, b), max(a, b), tie) for a, b, tie in edges)
     assert titan_edges(pop) == expected and pop.graph.number_of_edges() == len(edges)
+
 
     graph = net.to_graph(network)
     components = [c for c in nx.connected_components(graph) if len(c) > 1]
@@ -361,7 +389,9 @@ def simulate(job):
     ii = model.agent_zero.id
     assert ii in main and people[ii][2]
     assert model.time == MONTHS and len(pop.all_agents.members) == len(people)
-    assert titan_edges(pop) == expected
+    #assert titan_edges(pop) == expected
+    #Richard: Commented this out, since this will cause it not to run if the number of edges isn't what it expects, and since
+    #the number of edges is variable, this would cause issues.
     row.update(months=model.time, cases_including_initial=len(HIV.agents), ii_id=ii,
                majority_treated_months=treated_major, majority_diagnosed_months=diagnosed_major)
     if not describe:
