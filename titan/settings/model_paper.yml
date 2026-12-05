@@ -38,7 +38,7 @@ syringe_services:
 
 agent_zero:
   num_partners: 4
-  start_time: -47
+  start_time: 0
   fallback: true
 
 hiv:
