@@ -31,8 +31,8 @@ demographics:
           Inj: *condom_use_HM
           SexInj: *condom_use_HM
         injection:
-          unsafe_prob: 0.321
-          num_acts: 5
+          unsafe_prob: 0.34
+          num_acts: 35
         drug_type:
           Inj: &inj_drug_type_vals
             ppl: 0.0244
@@ -83,7 +83,7 @@ demographics:
           None: &base_drug_type_vals
             ppl: 0.9756
             hiv:
-              init: 0.0014
+              init: 0.00
               dx:
                 init: 1.0
                 prob: 0.202
@@ -113,8 +113,8 @@ demographics:
           Inj: *condom_use_HF
           SexInj: *condom_use_HF
         injection:
-          unsafe_prob: 0.321
-          num_acts: 5
+          unsafe_prob: 0.34
+          num_acts: 35
         drug_type:
           Inj: *inj_drug_type_vals
           None: *base_drug_type_vals
