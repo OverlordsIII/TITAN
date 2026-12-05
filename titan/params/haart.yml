@@ -1,4 +1,37 @@
 haart:
+  healthcare:
+    enabled:
+      default: false
+      type: boolean
+      description: Enable distance and socioeconomic effects on treatment
+    max_distance:
+      default: 50.0
+      type: float
+      min: 0.0
+      description: Maximum synthetic distance to care in kilometres
+    distance_scale:
+      default: 20.0
+      type: float
+      min: 0.000001
+      description: Distance scale in kilometres used by the access score
+    minimum_ses_access:
+      default: 0.25
+      type: float
+      min: 0.0
+      max: 1.0
+      description: SES contribution to access at the lowest SES score
+    dropout_increase:
+      default: 0.05
+      type: float
+      min: 0.0
+      max: 1.0
+      description: Maximum added monthly probability of stopping treatment
+    adherence_loss_increase:
+      default: 0.05
+      type: float
+      min: 0.0
+      max: 1.0
+      description: Maximum added monthly probability of losing adherence
   use_cap:
     default: false
     description: Whether "cap" defined in demographics.race.sex_type.haart.cap is used. Otherwise, haart probability is based on time since diagnosis (demographics.race.sex_type.haart.enroll).
