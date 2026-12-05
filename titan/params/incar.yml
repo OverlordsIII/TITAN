@@ -1,4 +1,8 @@
 incar:
+  remove_edges:
+    default: false
+    type: boolean
+    description: Suspend relationships during incarceration and restore after release
   hiv:
     dx:
       default: 0.69
