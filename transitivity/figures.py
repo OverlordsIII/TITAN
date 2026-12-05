@@ -234,8 +234,14 @@ def figure_sizes(
     save(fig, name)
 
 
+def month_columns(runs):
+    """Infections by step: t = 0-60 under the authors' rules, months 1-60 under the inferred ones."""
+    first = 0 if "m00" in runs.columns else 1
+    return first, [f"m{m:02d}" for m in range(first, 61)]
+
+
 def figure_curves(outbreaks, name="epidemic_curves.svg"):
-    months = [f"m{m:02d}" for m in range(1, 61)]
+    first, months = month_columns(outbreaks)
     x = np.arange(0, 61)
     fig, axes = plt.subplots(
         1, 2, figsize=(9.0, 3.1), layout="constrained", sharey=True
@@ -248,7 +254,9 @@ def figure_curves(outbreaks, name="epidemic_curves.svg"):
             runs = condition(outbreaks, *key)
             if established:
                 runs = runs[runs.cases >= 20]
-            curves = np.c_[np.ones(len(runs)), runs[months].to_numpy(float)]
+            curves = runs[months].to_numpy(float)
+            if first:  # the initial infection alone at month 0
+                curves = np.c_[np.ones(len(runs)), curves]
             q25, q50, q75 = np.percentile(curves, [25, 50, 75], axis=0)
             ax.fill_between(x, q25, q75, color=color, alpha=0.1, linewidth=0)
             ax.plot(x, q50, color=color, label=label)
@@ -421,10 +429,8 @@ def table_outbreaks(outbreaks):
         cases = runs.cases.to_numpy(float)
         big = cases >= 20
         lo, hi = bootstrap(cases, np.median)
-        to50 = (
-            runs[[f"m{m:02d}" for m in range(1, 61)]].ge(50).to_numpy().argmax(axis=1)
-            + 1
-        )
+        first, months = month_columns(runs)
+        to50 = runs[months].ge(50).to_numpy().argmax(axis=1) + first
         reached = runs.cases >= 50
         rows.append(
             [

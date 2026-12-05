@@ -50,32 +50,32 @@ baseline: all 1000 runs and 45 columns equal ../reproduction/output/runs.csv
 | injection last | 0.94 | 0.165 (0.021) | 4.40 | 11.0 | 0.0083 | 410.7 | 4.8 | 48% |
 | injection last | 1 | 0.173 (0.023) | 4.49 | 11.3 | 0.0086 | 410.2 | 4.9 | 61% |
 
-## Injection acts recalibrated to Figure S7 (2,000 runs per value, calibration seeds)
+## Injection act scale recalibrated to Figure S7 (2,000 runs per value, calibration seeds)
 
 | condition | injection_acts | s7_chi2 | median_cases | below_20_share |
 |---|---|---|---|---|
-| closure_1_recalibrated | 4.23 | 138 | 164 | 0.197 |
-| late_matched_recalibrated | 4.6 | 138 | 168 | 0.197 |
+| closure_1_recalibrated | 0.231 | 90 | 161 | 0.176 |
+| late_matched_recalibrated | 0.249 | 119 | 166 | 0.172 |
 
 ## Outbreaks (1,000 runs each)
 
-| Condition | Closure | Injection acts | Transitivity | Median infections (95% CI) | < 20 infections | Mean of runs ≥ 20 | Figure S7 p | Month of 10th diagnosis | Outbreak and Figure 3–4 results reproduced |
+| Condition | Closure | Injection act scale | Transitivity | Median infections (95% CI) | < 20 infections | Mean of runs ≥ 20 | Figure S7 p | Month of 10th diagnosis | Outbreak and Figure 3–4 results reproduced |
 |---|---|---|---|---|---|---|---|---|---|
-| No closure (the reproduction) | 0 | 3.64 | 0.025 | 158 (148–164) | 21.7% | 166.7 | 0.13 | 24 | 20/21 |
-| closure 0.25 | 0.25 | 3.64 | 0.059 | 153 (143–160) | 22.0% | 163.5 | 0.15 | 25 | 16/21 |
-| closure 0.5 | 0.5 | 3.64 | 0.092 | 149 (143–158) | 22.8% | 159.6 | 0.00 | 25 | 16/21 |
-| closure 0.75 | 0.75 | 3.64 | 0.124 | 138 (131–148) | 24.3% | 153.0 | 0.00 | 24 | 10/21 |
-| Full closure, same injection acts | 1 | 3.64 | 0.155 | 127 (117–134) | 22.2% | 140.7 | 0.00 | 24 | 10/21 |
-| Full closure, injection acts recalibrated | 1 | 4.23 | 0.155 | 164 (156–170) | 19.5% | 166.8 | 0.00 | 21 | 12/21 |
-| Injection ties last, no closure | 0 | 3.64 | 0.025 | 158 (146–164) | 21.8% | 164.2 | 0.31 | 24 | 20/21 |
-| Injection ties last, matched closure, same acts | 0.94 | 3.64 | 0.165 | 115 (108–122) | 25.3% | 134.6 | 0.00 | 24 | 10/21 |
-| Injection ties last, matched closure, recalibrated | 0.94 | 4.60 | 0.165 | 168 (163–174) | 18.2% | 171.7 | 0.00 | 20 | 10/21 |
+| No closure (the reproduction) | 0 | 0.199 | 0.025 | 152 (140–161) | 22.3% | 164.3 | 0.51 | 30 | 20/21 |
+| closure 0.25 | 0.25 | 0.199 | 0.059 | 150 (143–157) | 21.8% | 162.7 | 0.46 | 30 | 20/21 |
+| closure 0.5 | 0.5 | 0.199 | 0.092 | 142 (135–151) | 20.1% | 155.3 | 0.02 | 30 | 14/21 |
+| closure 0.75 | 0.75 | 0.199 | 0.124 | 134 (126–142) | 21.1% | 147.4 | 0.00 | 31 | 11/21 |
+| Full closure, same injection acts | 1 | 0.199 | 0.155 | 124 (115–130) | 23.1% | 139.7 | 0.00 | 30 | 11/21 |
+| Full closure, injection acts recalibrated | 1 | 0.231 | 0.155 | 157 (148–162) | 18.7% | 162.0 | 0.03 | 28 | 13/21 |
+| Injection ties last, no closure | 0 | 0.199 | 0.025 | 151 (143–157) | 20.6% | 162.4 | 0.32 | 31 | 21/21 |
+| Injection ties last, matched closure, same acts | 0.94 | 0.199 | 0.165 | 104 (98–115) | 22.8% | 128.1 | 0.00 | 31 | 11/21 |
+| Injection ties last, matched closure, recalibrated | 0.94 | 0.249 | 0.165 | 166 (156–171) | 18.0% | 166.8 | 0.02 | 27 | 13/21 |
 
 ## Paired comparisons (same seeds: same people and partner targets)
 
 | Condition | Against | Pairs | Mean difference (95% CI) | Median difference | Wilcoxon p |
 |---|---|---|---|---|---|
-| Full closure, same injection acts | No closure (the reproduction) | 994 | -21.5 (-27.5 to -15.7) | -18 | 2.9e-16 |
-| Full closure, injection acts recalibrated | No closure (the reproduction) | 994 | +3.5 (-2.8 to +10.0) | +0 | 0.37 |
-| Injection ties last, matched closure, same acts | Injection ties last, no closure | 996 | -28.1 (-33.7 to -22.6) | -26 | 1.2e-23 |
-| Injection ties last, matched closure, recalibrated | Injection ties last, no closure | 996 | +11.4 (+5.2 to +17.0) | +5 | 0.00019 |
+| Full closure, same injection acts | No closure (the reproduction) | 994 | -20.2 (-25.7 to -14.6) | -16 | 4e-13 |
+| Full closure, injection acts recalibrated | No closure (the reproduction) | 994 | +3.8 (-2.5 to +10.1) | +0 | 0.36 |
+| Injection ties last, matched closure, same acts | Injection ties last, no closure | 996 | -30.0 (-35.4 to -24.3) | -25 | 3.3e-24 |
+| Injection ties last, matched closure, recalibrated | Injection ties last, no closure | 996 | +7.5 (+1.4 to +13.7) | +2 | 0.0069 |

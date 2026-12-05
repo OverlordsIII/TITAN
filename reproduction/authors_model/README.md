@@ -1,6 +1,6 @@
 # The authors' parameters, networks and runs
 
-In December 2026 the authors released the files behind their final 2,000 runs ([scott-county-scripts](https://github.com/alyson-singleton/scott-county-scripts), commit `6d2b3cb`): the TITAN parameter file, a per-run dataset with seeds, the monthly reports and the network of every run at t = 0. [`run.py`](run.py) runs that parameter file on those networks with those seeds in public TITAN, and [`compare.py`](compare.py) compares the result with the authors' runs, statistic by statistic and month by month. Two further checks swap the parts: [`reproduction_rules.py`](reproduction_rules.py) runs the reproduction's model on the authors' networks, and [`export_networks.py`](export_networks.py) with [`calibrate.py`](calibrate.py) runs the reproduction's networks under the authors' rules.
+In December 2026 the authors released the files behind their final 2,000 runs ([scott-county-scripts](https://github.com/alyson-singleton/scott-county-scripts), commit `6d2b3cb`): the TITAN parameter file, a per-run dataset with seeds, the monthly reports and the network of every run at t = 0. [`run.py`](run.py) runs that parameter file on those networks with those seeds in public TITAN, and [`compare.py`](compare.py) compares the result with the authors' runs, statistic by statistic and month by month. [`check_port.py`](check_port.py) checks the reproduction's own implementation of the same rules (`../simulate.py`, TITAN 3.3.2) against v1.2.2 on the authors' networks. Two further checks swap the parts: [`reproduction_rules.py`](reproduction_rules.py) runs the reproduction's model on the authors' networks, and [`export_networks.py`](export_networks.py) with [`calibrate.py`](calibrate.py) runs the reproduction's networks under the authors' rules in v1.2.2.
 
 ## What the files show about the authors' code
 
@@ -46,7 +46,7 @@ The authors' 1,000 published runs against the same 1,000 networks and seeds ([`o
 
 So TITAN v1.2.2 with the authors' parameters comes within about 10% of the authors' outbreaks but does not reproduce them. The remaining difference lies in the branch's code, which is not public; one refitted value absorbs most of it (next section).
 
-Runs cannot be matched one by one even with the authors' seeds. Transmission draws follow the order of the relationship set, which is the order in which the branch created the ties, and the edgelists do not record it. Still, a run's outcome here and in the authors' run have a rank correlation of 0.48, and that comes from the shared run seed, not from the network: with every run seed shifted by one, the same networks and initial infections give 0.07 against the authors' runs and 0.07 against the first set. So v1.2.2 draws its random numbers largely in the branch's order, at least early on, and a network with its initial infection fixes little of a run's outcome (rank correlation of the outcome with the initial infection's degree: 0.16 in the authors' runs, 0.18 here).
+Runs cannot be matched one by one even with the authors' seeds. Transmission draws follow the order of the relationship set, which is the order in which the branch created the ties, and the edgelists do not record it. A run's outcome here and in the authors' run have a rank correlation of 0.48. That comes mostly from the shared initial infection, which the run seed draws, and in particular from its sex: under the authors' rules an infected man has 75 × 0.21 injection acts per partner-month and an infected woman 5 × 0.21, and in the authors' runs the initial infection's sex alone has a rank correlation of 0.50 with the outcome (its degree 0.16). With every run seed shifted by one, v1.2.2 draws another initial infection in 98% of runs and the correlation falls to 0.08. The reproduction's model, given the authors' initial infections but its own seeds, has 0.43 under the authors' rules and 0.09 under the inferred ones, which have no sex difference (below).
 
 ## Refitting the injection act scale
 
@@ -82,26 +82,44 @@ With 6% fewer injection acts every outbreak statistic is within |z| < 1.6 of the
 | KS against the authors' runs, p | | < 0.001 | < 0.001 | 0.65 | 0.50 |
 | Figure S7 χ² against the authors' runs, p | | 0.004 | < 0.001 | 0.56 | 0.08 |
 
-Under the authors' rules the reproduction's networks give the same outbreaks as the authors' networks (KS p = 0.94 and 0.89, Figure S7 χ² p = 0.15 and 0.22). With the refitted act they give the authors' published outcomes: KS p = 0.50; every outbreak statistic within |z| < 1.4 except the largest outbreak (288 against 273); and 50.6% of months half treated in small runs against 46.7% (z = 1.1), which the reproduction's own rules miss (60.5%, z = 4.3).
+Under the authors' rules the reproduction's networks give the same outbreaks as the authors' networks (KS p = 0.94 and 0.89, Figure S7 χ² p = 0.15 and 0.22). With the refitted act they give the authors' published outcomes: KS p = 0.50; every outbreak statistic within |z| < 1.4 except the largest outbreak (288 against 273); and 50.6% of months half treated in small runs against 46.7% (z = 1.1), which the rules inferred before the release miss (60.5%, z = 4.3). The reproduction now uses the authors' rules in its own model (next sections).
+
+## The authors' rules in the reproduction's model
+
+`../simulate.py` implements the parameter file's rules in TITAN 3.3.2 as v1.2.2 applies them (its docstring lists them). [`reproduction_rules.py`](reproduction_rules.py) `--all` runs it on all 2,000 of the authors' networks, each with the authors' initial infection, at the act scale of a v1.2.2 run, and [`check_port.py`](check_port.py) compares the 1,999 runs that v1.2.2 also has ([`output/port_check.csv`](output/port_check.csv)). The random draws differ, so the comparison is between distributions:
+
+| | v1.2.2, act 0.21 | Port, act 0.21 | v1.2.2, act 0.197 | Port, act 0.197 |
+|---|---|---|---|---|
+| Median cases | 192 | 187 | 175 | 169 |
+| Mean infected, months 0 / 6 / 12 / 24 / 60 | 1.98 / 8.69 / 18.3 / 49.7 / 157.4 | 1.98 / 8.20 / 17.6 / 47.7 / 155.9 | 1.91 / 7.94 / 16.1 / 43.1 / 145.7 | 1.92 / 7.68 / 15.6 / 41.4 / 144.1 |
+| Mean diagnosed / on ART, month 60 | 78.3 / 55.7 | 77.0 / 54.7 | 70.9 / 50.5 | 69.3 / 49.3 |
+| Mean months at least half treated | 6.93 | 6.76 | 7.45 | 7.18 |
+| Cases at month 60, KS p | | 0.72 | | 0.07 |
+| Figure S7 χ² p | | 0.47 | | 0.11 |
+
+Every mean is within |z| < 1.5 of v1.2.2's, and diagnosed, on ART and months half treated have v1.2.2's distributions (KS p ≥ 0.22). The port runs 0–6% behind v1.2.2 from month 1 on, which is not significant at any month. The same check confirms the reproduction's size filter: it gives the authors' pass/fail flag (`passes_size_filter`) on all 2,000 networks.
 
 ## The authors' networks in the reproduction's model
 
-[`reproduction_rules.py`](reproduction_rules.py) runs the reproduction's model (`../simulate.py`: TITAN 3.3.2 with the recovered rules and 3.64 injection acts) on the authors' 1,000 published networks, each with the authors' initial infection ([`output/reproduction_rules/`](output/reproduction_rules/comparison.csv)).
+[`reproduction_rules.py`](reproduction_rules.py) runs the reproduction's model (`../simulate.py` with its calibrated act scale, 0.199) on the authors' 1,000 published networks, each with the authors' initial infection ([`output/reproduction_rules/`](output/reproduction_rules/comparison.csv)); with `--rules inferred`, the rules inferred before the release (3.64 injection acts; [`output/reproduction_rules_inferred/`](output/reproduction_rules_inferred/comparison.csv)).
 
-| | Authors | Reproduction's model, authors' networks | Reproduction's model, its own networks |
-|---|---|---|---|
-| Median cases | 156 | 151 | 157.5 |
-| SD | 87.4 | 82.5 | 84.8 |
-| Runs below 20 cases | 23.1% | 19.8% | 21.7% |
-| Mean of runs with 20 or more | 164.9 | 161.7 | 166.7 |
-| Half treated, runs below 20 | 46.7% | 62.8% | 60.5% |
-| Half treated, runs with 20 or more | 2.9% | 3.0% | 2.6% |
-| KS against the authors' runs, p | | 0.11 | 0.40 |
+| | Authors | Authors' rules, authors' networks | Authors' rules, own networks | Inferred rules, authors' networks | Inferred rules, own networks |
+|---|---|---|---|---|---|
+| Median cases | 156 | 155 | 152 | 151 | 157.5 |
+| SD | 87.4 | 84.8 | 88.0 | 82.5 | 84.8 |
+| Runs below 20 cases | 23.1% | 20.7% | 22.3% | 19.8% | 21.7% |
+| Mean of runs with 20 or more | 164.9 | 163.3 | 164.3 | 161.7 | 166.7 |
+| Half treated, runs below 20 | 46.7% | 45.9% | 52.5% | 62.8% | 60.5% |
+| Half treated, runs with 20 or more | 2.9% | 3.1% | 3.2% | 3.0% | 2.6% |
+| Mean infected, months 1 / 6 / 12 / 24 / 60 | 2.94 / 6.54 / 12.99 / 34.7 / 127.8 | 3.15 / 6.93 / 13.44 / 35.2 / 130.5 | | 3.66 / 9.19 / 18.1 / 44.7 / 130.5¹ | |
+| KS against the authors' runs, p | | 0.47 | 0.65 | 0.11 | 0.40 |
+| KS against the same rules on the other networks, p | | 0.61 | | 0.24 | |
+
+¹ After the same number of steps (the inferred rules start at month 1, the authors' at t = 0), except the last: the inferred rules stop after 60 steps, where the authors' runs have 125.4.
 
 - The reproduction's code for the network measures (Table 2, and the initial infection's degree, betweenness, closeness, eigenvector centrality and eccentricity) gives the authors' values (their script 1) on every network, to a relative difference of 5 × 10⁻¹⁰.
-- The outbreaks on the authors' networks and on the reproduction's own are not distinguishable (KS p = 0.24, Figure S7 χ² p = 0.12).
-
-So the networks are interchangeable in both models. The published outcomes do not fix the epidemic rules: the reproduction's rules and the authors' rules, each with one value fitted to the outcome distribution, give the same outbreak sizes, and only the ART share in small runs tells them apart.
+- Under the authors' rules every outbreak statistic on the authors' networks is within |z| < 1.8 of the authors' runs, and the mean number infected is within |z| < 1.9 at every month. The inferred rules give the same outbreak sizes but run 30–40% ahead in months 6–24 (z = 5.1–5.6) and treat too many small runs (z = 4.9).
+- Under either rule set the outbreaks on the authors' networks and on the reproduction's own are not distinguishable, so the networks are interchangeable in both models.
 
 ## Run
 
@@ -132,7 +150,8 @@ python compare.py --authors /path/to/scott-county-scripts
 The other checks (about 7 minutes in all), with `T` and `A` the two paths above:
 
 ```sh
-python reproduction_rules.py --authors $A
+python reproduction_rules.py --authors $A           # after ../simulate.py (reads ../output/runs.csv)
+python reproduction_rules.py --authors $A --rules inferred --out output/reproduction_rules_inferred
 python export_networks.py
 for a in 0.15 0.16 0.17 0.18 0.19 0.20; do
   PYTHONHASHSEED=0 .venv38/bin/python run.py --titan $T --authors $A --act $a --out act_$a
@@ -143,6 +162,8 @@ PYTHONHASHSEED=0 .venv38/bin/python run.py --titan $T --authors $A --act 0.197 -
 PYTHONHASHSEED=0 .venv38/bin/python run.py --titan $T --authors $A --jobs $J --out reproduction_networks
 PYTHONHASHSEED=0 .venv38/bin/python run.py --titan $T --authors $A --jobs $J --act 0.197 --out reproduction_networks_fit
 python calibrate.py && python compare.py --authors $A
+for a in 0.21 0.197; do python reproduction_rules.py --authors $A --all --acts $a --out output/port_$a; done
+python check_port.py
 ```
 
 Results are deterministic for any number of workers. `output/<variant>/runs.csv` has one row per run; `output/<variant>/monthly.csv` (not committed, 4 MB each) has the monthly counts `compare.py` needs.

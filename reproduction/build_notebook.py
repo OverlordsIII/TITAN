@@ -12,7 +12,7 @@ HERE = Path(__file__).resolve().parent
 MD_INTRO = """# Singleton et al. (2021) reproduction
 **Network structure and rapid HIV transmission among people who inject drugs, in TITAN.** Singleton AL, Marshall BDL, Bessey S, Harrison MT, Galvani AP, Yedinak JL, Jacka BP, Goodreau SM, Goedel WC. *Epidemics* 2021;34:100426. [Paper](https://doi.org/10.1016/j.epidem.2020.100426) · [Supplement](https://ars.els-cdn.com/content/image/1-s2.0-S1755436520300463-mmc1.docx) · [Authors' analysis scripts](https://github.com/alyson-singleton/scott-county-scripts)
 
-Run All builds networks with `network.py`, keeps the first 1,000 that pass the authors' filter, runs this repository's TITAN for 60 months on each, and compares every published result: Table 2, Figures 3, 4 and S4–S7, and the outbreak statistics of Section 3.2. On this combined branch, `../titan` adds only the opt-in `triadic_closure.prob` parameter (default `0`, leaving default behavior unchanged); `simulate.py` overrides four methods at runtime (see `README.md`)."""
+Run All builds networks with `network.py`, keeps the first 1,000 that pass the authors' filter, runs this repository's TITAN on each with the epidemic rules of the authors' parameter file (61 monthly steps, t = 0–60), and compares every published result: Table 2, Figures 3, 4 and S4–S7, and the outbreak statistics of Section 3.2. On this combined branch, `../titan` adds only the opt-in `triadic_closure.prob` parameter (default `0`, leaving default behavior unchanged); `simulate.py` replaces six TITAN methods at runtime (see `README.md`)."""
 
 MD_EVIDENCE = """## What the published material fixes
 The paper and supplement leave several rules open, and some stated values disagree with the published results. The rules below come from the published figures themselves.
@@ -23,22 +23,22 @@ The paper and supplement leave several rules open, and some stated values disagr
 4. **Injection frequency varies between people.** With every initial case holding 8+ partners, 19% of runs still end with 7 or fewer cases, also when the initial case has 30–55 partners. A per-person multiplier on injection acts does this: exponential with median 1, whose quartiles (0.41, 1, 2) are those of the supplement's injection frequency, 150 per month with interquartile range 60–300.
 5. **Testing and treatment.** Section 3.2: in runs under 20 cases, most infected people were on treatment 46.7% of the time, but only 2.9% in larger runs. Read as more than half treated, the first needs at least 2.3% testing per month even if every small run had a single case, so the stated 1.7% cannot produce it; the 2019 base model used 3.4%. The second needs treatment capped below half of the diagnosed: TITAN's coverage cap at the base model's 41% (men) and 47% (women), defined there as the proportion of diagnosed people on ART.
 
-The authors' files, released in December 2026, settle part of this (see `README.md` and `authors_model/`). Their script counts months with at least half of the infected on ART (ART / HIV ≥ 0.5, months 0–60), which is the definition compared below; with it the 3.4% testing gives too many such months in small runs. Their parameter file tests 2.0% a month, caps ART at 70% of the diagnosed and traces partners from the 11th diagnosis. Swapping the halves shows the networks are interchangeable: under the authors' rules (TITAN v1.2.2, injection act scale refitted on their unpublished runs) this reproduction's networks give the authors' outbreak sizes and 50.6% of small-run months half treated against 46.7%; in this model the authors' networks give the same outbreaks as its own. The outbreak sizes do not fix the epidemic rules; the ART share in small runs favors the authors'."""
+The authors' files, released in December 2026, settle the rest (see `README.md` and `authors_model/`). Points 1–3 are their rules. Points 4–5 are not: their parameter file gives an infected man 75 × *c* injection acts per partnership-month and an infected woman 5 × *c*, so the variation of Figure S7 comes mostly from the initial infection's sex (87% of their runs below 20 cases started from a woman), not from a per-person multiplier; it tests 2.0% a month, caps ART at 70% of the diagnosed and traces partners from the 11th diagnosis. Their script counts months with at least half of the infected on ART (ART / HIV ≥ 0.5, months 0–60), the definition compared below. The model now applies the parameter file's epidemic rules, as TITAN v1.2.2 does, with only the injection act scale *c* recalibrated (0.199 against the file's 0.21; public v1.2.2 runs about 10% faster than the authors' branch). The rules inferred above remain as `simulate.py --rules inferred` (`output/inferred/`): they match the outcome distribution too, but give 60.5% of small-run months half treated against 46.7% and run 30–40% ahead of the authors' runs in months 6–24."""
 
 MD_ASSUMPTIONS = """## Model
 | | Rule | Source |
 |---|---|---|
 | Population | 440 agents, 57.7% male, 84.7% PWID in both sexes, no HIV | Supplement |
-| Targets | Injection: observed counts behind Figure S1 (top bin 26–54). Sexual: Figure S2 with the 3–4 bin at 0.0011. Sexual-injection: effective bins fitted to Figure S6. Non-PWID: one sexual partner. All-zero PWID stay isolated. | Supplement; Figures S4–S6 |
-| Partnering | Highest target first, one tie type at a time (injection, sexual-injection, sexual), partners below their own target, one tie per pair. A PWID's sexual partner is a non-PWID. | Supplement; Figures S4–S6 |
+| Targets | Injection: observed counts behind Figure S1 (top bin 26–54). Sexual: Figure S2 with the 3–4 bin at 0.0011. Sexual-injection: effective bins fitted to Figure S6. Non-PWID: one sexual partner. All-zero PWID stay isolated. | Supplement; Figures S4–S6; confirmed by the authors' parameter file |
+| Partnering | Highest target first, one tie type at a time (injection, sexual-injection, sexual), partners below their own target, one tie per pair. A PWID's sexual partner is a non-PWID. | Supplement; Figures S4–S6; the authors' parameter file |
 | Selection | Consecutive network seeds; keep 379–461 agents with a tie and 821–1,003 ties; first 1,000 kept | Section 2.2, 3.1; Figures S4–S6; the authors' script |
-| Initial case | Random agent with 8+ partners in ties allowing injection, infected at month 1 | Figure 4a; TITAN agent zero |
-| Injection | max(1, Poisson(*m* × *a*)) acts per partnership per month, *a* the infected partner's exponential multiplier (median 1); 34% shared; *m* calibrated to Figure S7 | Section 2.2.5; supplement; Figure S7 |
-| Sex | Poisson(13) condomless acts per partnership per month | Section 2.2.5 |
-| Per-act risk | Injection 0.007, sex 0.001, lower on ART by adherence level; ×4.3 in the month of infection and the next; ×0.47 once diagnosed | Base model (TITAN 2019) |
-| Testing | 3.4% per month; 7.3% once ten people are diagnosed | Section 2.2.6; Section 3.2; base model |
-| ART | Capped at 41% (men) and 47% (women) of the diagnosed; 40.5% adherent | Base model; Section 3.2 |
-| Time | 60 monthly steps, static network, no deaths | Section 2.2 |"""
+| Time | 61 monthly steps (t = 0–60), static network, no deaths | The authors' parameter file |
+| Initial case | Random agent with 8+ partners in ties allowing injection, infected at t = 0 | Figure 4a; the authors' parameter file |
+| Injection | max(1, Poisson(*n* × *c*)) acts per partnership per month, *n* = 75 if the infected partner is a man, 5 if a woman; 17% (man) or 32.1% (woman) shared; per-act risk 0.006, lower on ART; *c* calibrated to Figure S7 (file: 0.21) | The authors' parameter file; Figure S7 |
+| Sex | Poisson(Poisson(13)) acts per partnership per month; condoms in 10% (man) or 20% (woman); per-act risk by the uninfected partner's sex and role (sex roles 50/50 within each sex); ×0.3 and more condom use once diagnosed | The authors' parameter file |
+| Acute | ×4.3 in the month of infection and the next | The authors' parameter file |
+| Testing | 2.02% (men), 2.0% (women) per month; from the 11th diagnosis 8% of a newly diagnosed person's partners are traced, 94.7% of traced positives diagnosed | The authors' parameter file |
+| ART | Started while fewer than 70% of the diagnosed of the same sex are on ART; 40% adherent; never stopped | The authors' parameter file |"""
 
 
 def code_setup():
@@ -58,7 +58,7 @@ BLUE, ORANGE, GREY = "#086784", "#9a470a", "#65777e"'''
 
 
 def code_run():
-    return """# Calibration on 2,000 separate runs per value, then the 1,000 evaluation runs (about 30 minutes on 16 cores).
+    return """# Calibration on 2,000 separate runs per value, then the 1,000 evaluation runs (about 5 minutes on 16 cores).
 # REUSE_OUTPUTS=1 re-renders from the existing output/ instead of simulating again.
 if os.environ.get("REUSE_OUTPUTS") != "1" or not (RESULTS / "runs.csv").exists():
     subprocess.run([sys.executable, "simulate.py", "--runs", str(N_RUNS), "--workers", str(WORKERS),
@@ -70,7 +70,7 @@ calibration = pd.read_csv(RESULTS / "calibration.csv")
 comparison = {k: pd.read_csv(RESULTS / "comparison" / f"{k}.csv")
               for k in ("outbreak", "table2", "figures_3_4", "figures_s4_s6", "figure_s7")}
 cases = runs.cases_including_initial
-assert len(runs) == N_RUNS and runs.months.eq(60).all() and cases.between(1, runs.people).all()
+assert len(runs) == N_RUNS and runs.months.eq(61).all() and cases.between(1, runs.people).all()
 display(calibration.sort_values("injection_acts")[["injection_acts", "runs", "s7_chi2", "median_cases",
                                                    "below_20_share", "max_cases", "chosen"]].round(3))"""
 

@@ -2,9 +2,9 @@
 
 Singleton AL, Marshall BDL, Bessey S, Harrison MT, Galvani AP, Yedinak JL, Jacka BP, Goodreau SM, Goedel WC. Network structure and rapid HIV transmission among people who inject drugs: A simulation-based analysis. *Epidemics* 2021;34:100426. [Paper](https://doi.org/10.1016/j.epidem.2020.100426) · [Supplement](https://ars.els-cdn.com/content/image/1-s2.0-S1755436520300463-mmc1.docx) · [Authors' analysis scripts](https://github.com/alyson-singleton/scott-county-scripts)
 
-[`study.ipynb`](study.ipynb) runs everything from scratch: it builds networks with [`network.py`](network.py), keeps the first 1,000 that pass the authors' filter, runs this repository's TITAN for 60 months on each ([`simulate.py`](simulate.py)), and compares every published result ([`compare.py`](compare.py)). [`study.html`](study.html) is the executed export. On this combined branch, `../titan` adds only the opt-in `triadic_closure.prob` parameter (default `0`, leaving default behavior unchanged); `simulate.py` overrides four methods at runtime (see [Runtime overrides in TITAN](#runtime-overrides-in-titan)).
+[`study.ipynb`](study.ipynb) runs everything from scratch: it builds networks with [`network.py`](network.py), keeps the first 1,000 that pass the authors' filter, runs this repository's TITAN on each with the epidemic rules of the authors' parameter file ([`simulate.py`](simulate.py)), and compares every published result ([`compare.py`](compare.py)). [`study.html`](study.html) is the executed export. On this combined branch, `../titan` adds only the opt-in `triadic_closure.prob` parameter (default `0`, leaving default behavior unchanged); `simulate.py` replaces six TITAN methods at runtime (see [Runtime overrides in TITAN](#runtime-overrides-in-titan)).
 
-In December 2026 the authors released their parameter file, per-run data and the network of every run. [`authors_model/`](authors_model) runs their parameters on their networks with their seeds in public TITAN, and [Checked against the authors' files](#checked-against-the-authors-files) compares this reproduction's rules with theirs.
+In December 2026 the authors released their parameter file, per-run data and the network of every run. The network rules this reproduction had recovered from the published figures turned out to be theirs; its epidemic rules, inferred from the paper and the 2019 base model, were not. `simulate.py` now applies the authors' epidemic rules (TITAN 3.3.2 code, TITAN v1.2.2 semantics, checked against v1.2.2 on the authors' networks), with one value, the injection act scale, recalibrated to Figure S7. The inferred rules remain as `simulate.py --rules inferred`, with their results in [`output/inferred/`](output/inferred). [`authors_model/`](authors_model) runs the authors' parameters on their networks with their seeds in public TITAN, and [Checked against the authors' files](#checked-against-the-authors-files) compares the inferred rules with theirs.
 
 ## Run
 
@@ -19,8 +19,15 @@ python build_notebook.py --run      # writes and executes study.ipynb, exports s
 The same without Jupyter:
 
 ```sh
-PYTHONHASHSEED=0 python simulate.py --workers 16   # output/calibration.csv, output/runs.csv
+PYTHONHASHSEED=0 python simulate.py --workers 16   # output/calibration.csv, output/runs.csv (about 5 minutes)
 python compare.py                                   # output/comparison/*.csv
+```
+
+The rules inferred before the authors' release:
+
+```sh
+PYTHONHASHSEED=0 python simulate.py --workers 16 --rules inferred --out output/inferred
+python compare.py output/inferred/runs.csv --out output/inferred/comparison
 ```
 
 `compare.py` also compares the runs with the authors' own 1,000 runs when `data/authors_runs.csv` is present (`output/comparison/authors_*.csv`). That file is written from a clone of the authors' repository with `python data/extract_authors.py /path/to/scott-county-scripts`.
@@ -34,7 +41,7 @@ python compare.py                                   # output/comparison/*.csv
 | File | Contents |
 |---|---|
 | `network.py` | Network rules: supplement plus the rules recovered from Figures S4–S6. |
-| `simulate.py` | Puts each network into TITAN, applies the transmission, testing and treatment rules, calibrates one value to Figure S7, runs 1,000 outbreaks. |
+| `simulate.py` | Puts each network into TITAN, applies the authors' transmission, testing and treatment rules (or, with `--rules inferred`, the inferred ones), calibrates one value to Figure S7, runs 1,000 outbreaks. |
 | `compare.py` | Every published statistic against the runs, with verdicts. |
 | `build_notebook.py` | Writes (and with `--run` executes) `study.ipynb`. |
 | `data/effective_degree_steps.csv` | Partner-target step functions: published (Figures S1–S3) and effective values. |
@@ -42,42 +49,46 @@ python compare.py                                   # output/comparison/*.csv
 | `data/figure_s7.csv`, `data/table2.csv` | Figure S7 histogram (exact, from the vector figure) and Table 2. |
 | `data/figure3_4_lines.csv` | The 12 regression lines of Figures 3 and 4, digitized. |
 | `data/authors_runs.csv` | The authors' 2,000 runs: seeds, published flag, outcome, network measures, initial infection ([`data/extract_authors.py`](data/extract_authors.py), from their December 2026 release). |
-| `output/` | Calibration, the 1,000 runs, comparison tables. |
+| `output/` | Calibration, the 1,000 runs, comparison tables; `output/inferred/` the same under the inferred rules. |
 | `previous_version/` | The earlier reproduction (scripts, notebook and outputs) for comparison. |
-| `authors_model/` | The authors' parameter file on their 2,000 networks in TITAN v1.2.2, compared with their runs month by month; this reproduction's model on the authors' networks; this reproduction's networks under the authors' rules ([README](authors_model/README.md)). |
+| `authors_model/` | The authors' parameter file on their 2,000 networks in TITAN v1.2.2, compared with their runs month by month; `simulate.py`'s port of the authors' rules against v1.2.2; this reproduction's model on the authors' networks; this reproduction's networks under the authors' rules ([README](authors_model/README.md)). |
 
 ## Results
 
-1,000 runs (`output/runs.csv`); verdicts and intervals in `output/comparison/`. The previous version is in `previous_version/`.
+1,000 runs (`output/runs.csv`); verdicts and intervals in `output/comparison/`. The inferred rules' runs are in `output/inferred/`, the previous version in `previous_version/`.
 
-| | Paper | This reproduction | Previous version |
-|---|---|---|---|
-| Median cases | 156 | 157.5 (95% CI 148.5–164) | 168 |
-| SD | 87.4 | 84.8 (82.5–87.0) | 90.2 |
-| Range | 1–273 | 1–283 | 1–254 |
-| Runs below 20 cases | 23.1% | 21.7% (19.2–24.4) | 29.6% |
-| Mean of runs with 20 or more | 165 | 166.7 (162.4–170.7) | 177 |
-| Months with at least half of infected on ART, runs below 20 | 46.7% | 60.5% (55.8–64.9) | 37.6%¹ |
-| Months with at least half of infected on ART, runs with 20 or more | 2.9% | 2.6% (2.0–3.2) | 29.6%¹ |
-| Figure S7, 20 bins | | two-sample χ² 26.0 (df 19), p = 0.13 | not tested |
-| Agents with a tie | 421 (SD 6.6), 385–435 | 420.6 (6.3), 395–437 | 415.3 (7.9) |
-| Ties | 950 (38.5), 821–1,003 | 948.1 (38.4), 822–1,003 | 943.3 (42.6) |
-| Components | 4.1 (2.3), 1–16 | 4.2 (2.2), 1–16 | 3.0 (1.5) |
-| Main component | 413.7 (8.2), 380–431 | 413.2 (7.9), 385–431 | 411.0 (8.2) |
-| Other Table 2 measures (7) | | all within the printed rounding | within 1.3 SD |
-| Figures S4–S6, mean count per degree (69 cells) | 2,000 curves | sexual and sexual-injection \|z\| ≤ 1.6; injection \|z\| ≤ 2.8 except degrees 24–25 (3.1–3.5) | up to \|z\| ≈ 110 |
-| Figure 3 regression slopes (9) | digitized | all \|z\| < 1.4 | signs only |
-| Figure 4 regression slopes (3) | digitized | all \|z\| < 1.8 | signs only, other variables |
+| | Paper | This reproduction (authors' rules) | Inferred rules | Previous version |
+|---|---|---|---|---|
+| Median cases | 156 | 152 (95% CI 139.5–161) | 157.5 (148.5–164) | 168 |
+| SD | 87.4 | 88.0 (85.8–90.1) | 84.8 (82.5–87.0) | 90.2 |
+| Range | 1–273 | 1–283 | 1–283 | 1–254 |
+| Runs below 20 cases | 23.1% | 22.3% (19.7–25.1) | 21.7% (19.2–24.4) | 29.6% |
+| Mean of runs with 20 or more | 165 | 164.3 (159.8–168.9) | 166.7 (162.4–170.7) | 177 |
+| Months with at least half of infected on ART, runs below 20 | 46.7% | 52.5% (47.9–56.5) | 60.5% (55.8–64.9) | 37.6%¹ |
+| Months with at least half of infected on ART, runs with 20 or more | 2.9% | 3.2% (2.5–3.9) | 2.6% (2.0–3.2) | 29.6%¹ |
+| Figure S7, 20 bins | | two-sample χ² 18.2 (df 19), p = 0.51 | χ² 26.0, p = 0.13 | not tested |
+| Agents with a tie | 421 (SD 6.6), 385–435 | 420.6 (6.3), 395–437 | same networks | 415.3 (7.9) |
+| Ties | 950 (38.5), 821–1,003 | 948.1 (38.4), 822–1,003 | | 943.3 (42.6) |
+| Components | 4.1 (2.3), 1–16 | 4.2 (2.2), 1–16 | | 3.0 (1.5) |
+| Main component | 413.7 (8.2), 380–431 | 413.2 (7.9), 385–431 | | 411.0 (8.2) |
+| Other Table 2 measures (7) | | all within the printed rounding | | within 1.3 SD |
+| Figures S4–S6, mean count per degree (69 cells) | 2,000 curves | sexual and sexual-injection \|z\| ≤ 1.6; injection \|z\| ≤ 2.8 except degrees 24–25 (3.1–3.5) | | up to \|z\| ≈ 110 |
+| Figure 3 regression slopes (9) | digitized | \|z\| < 2 except main component size (z = 2.0) | all \|z\| < 1.4 | signs only |
+| Figure 4 regression slopes (3) | digitized | all \|z\| < 1.5 | all \|z\| < 1.8 | signs only, other variables |
 
 ¹ Months with more than half of the infected on ART.
 
-Every published value is matched within sampling error (outbreak statistics and slopes compared as two estimates from 1,000 runs each) except one: the share of months with at least half of the infected on ART in runs below 20 cases, 60.5% against 46.7%. The authors' script counts months with ART / HIV ≥ 0.5 over months 0–60. Before that script was available this reproduction counted months with more than half, which gave 47.1% and 0.9% against 46.7% and 2.9%, and its testing rate of 3.4% was inferred under that reading. With the authors' definition the 20+ statistic matches, and the small-run statistic calls for less testing; the authors' parameter file has 2.0%.
+Every published outbreak statistic is matched within sampling error, the share of months with at least half of the infected on ART in runs below 20 cases included (52.5% against 46.7%, z = 1.8). The inferred rules missed that one (60.5%, z = 4.2): they were fitted with a testing rate read off the paper under a "more than half" definition, while the authors' script counts months with ART / HIV ≥ 0.5 over months 0–60. One of the 12 regression slopes is at the edge: main component size in Figure 3 (+0.37 against −0.64, z = 2.0; with 12 slopes, at least one beyond |z| = 2 happens by chance in about 40% of reproductions). The networks, and so Table 2 and Figures S4–S6, are the same under both rule sets.
+
+**Calibration.** The injection act scale (`calibration.injection.act`, 0.21 in the authors' file) is the vertex of a quadratic fitted to the two-sample Figure S7 χ² over 2,000 separate runs per value: 0.199 (`output/calibration.csv`). TITAN v1.2.2 refitted to the authors' own runs on their networks gives 0.197 ([`authors_model/`](authors_model/README.md#refitting-the-injection-act-scale)). On the calibration seeds the inferred rules fit Figure S7 more closely (χ² 63 against 119, 2,000 runs); on the evaluation seeds the authors' rules do (18.2 against 26.0, 1,000 runs).
+
+**The initial infection's sex.** Under the authors' rules an infected man injects with each partner 75 × 0.2 ≈ 15 times a month and shares 17% of the time, an infected woman 5 × 0.2 ≈ 1 time and shares 32% of the time. Whether the outbreak takes off therefore depends mostly on the sex of the initial infection. In the authors' 1,000 runs, 87% of the runs below 20 cases started from a woman; runs started from a man have a median of 188 cases and 5.3% below 20, runs started from a woman 41 and 44.7%. This reproduction gives 184 and 6.8% against 46 and 41.8%. The inferred rules spread the same variation over a per-person exponential multiplier and have no sex difference (156 and 158). The sex of the initial infection is more closely tied to outbreak size than any network measure of Figures 3 and 4 (rank correlation 0.50 in the authors' runs; for the 12 measures, at most 0.24 in absolute value).
 
 ## Checked against the authors' files
 
-The authors' parameter file (`TITAN_parameters_final_run.yml`), their analysis dataset and their scripts, against the rules of this reproduction:
+The authors' parameter file (`TITAN_parameters_final_run.yml`), their analysis dataset and their scripts, against the rules this reproduction had inferred from the paper, the published figures and the 2019 base model. The network rules (first rows) are the ones in use; since the release the epidemic rules are the authors' (`simulate.py`), and the inferred ones remain as `--rules inferred`.
 
-| | This reproduction | Authors | |
+| | Inferred | Authors | |
 |---|---|---|---|
 | Injection target bins | Observed counts over 360 PWID; bins 3–4, 5–7, 8–9, 10–15, 16–25, 26–54 | 0.097, 0.331, 0.172, 0.147, 0.108, 0.042, 0.061, 0.025, 0.017; same bins (top bin 26 to 55, exclusive) | ✓ |
 | Sexual target bins | 0.786, 0.163, 0.051, 0.0011 (3–4) | 0.778, 0.161, 0.050, 0.0011 (3–4) | ✓ |
@@ -91,7 +102,7 @@ The authors' parameter file (`TITAN_parameters_final_run.yml`), their analysis d
 | Time | 60 steps, initial case at month 1 | 61 steps (t = 0–60), initial case and first transmission at t = 0 | ✗ |
 | Injection acts | max(1, Poisson(3.64 × *a*)), *a* exponential per person; 34% shared | max(1, Poisson(*n* × 0.21)) with *n* = 75 if the infected partner is a man, 5 if a woman; 17% (men) or 32.1% (women) shared | ✗ |
 | Per-act injection risk | 0.007 | 0.006 | ✗ |
-| Sex acts | 13 a month, no condoms, per-act risk 0.001 | Poisson(13); condoms in 10% (men) or 20% (women) of acts; per-act risk by the uninfected partner's role, 0.0011 receptive, 0.0004 insertive, 0.00745 versatile | ✗ |
+| Sex acts | 13 a month, no condoms, per-act risk 0.001 | Poisson(13); condoms in 10% (men) or 20% (women) of acts; per-act risk by the uninfected partner's sex and role: receptive 0.0138 (men) or 0.0011 (women), insertive 0.0004 (men) or 0.0011 (women), 0.00745 if both are versatile | ✗ |
 | Once diagnosed | Per-act risk ×0.47 | Injection unchanged; sex ×0.3 and fewer unprotected acts | ✗ |
 | Testing | 3.4% a month; 7.3% once 10 are diagnosed | 2.02% (men), 2.0% (women); from the 11th diagnosis, 8% of a newly diagnosed person's partners are traced and 94.7% of traced positives diagnosed | ✗ |
 | ART | Capped at 41% (men) and 47% (women) of the diagnosed; 40.5% adherent | Capped at 70%; 40% adherent | ✗ |
@@ -99,23 +110,24 @@ The authors' parameter file (`TITAN_parameters_final_run.yml`), their analysis d
 
 **What was read off the figures.** The authors' per-run data ([`data/authors_runs.csv`](data/authors_runs.csv)) confirm the extraction: every curve value taken from the vector Figures S4–S6 equals the authors' degree counts in all 2,000 runs (values clipped at the top of the plots excepted); their 1,000 outcomes, binned at the extracted Figure S7 edges, give the published counts except for 2 runs that sit on a bin edge; the 12 digitized regression lines are within 0.05 standard errors of the authors' exact OLS slopes, except transitivity (1,700 against 2,157, SE 697).
 
-**This reproduction against the authors' runs** (`output/comparison/authors_*.csv`: the authors' 1,000 published runs rather than their printed summaries). All 15 network measures (agents with a tie, ties, Table 2, and the initial infection's degree, betweenness and eccentricity) have the authors' distribution (KS p ≥ 0.06) except transitivity (p = 0.048; mean 0.0247 against 0.0250). All 12 slopes are within |z| < 1.7 of the authors' exact slopes. The outbreak sizes have the authors' distribution (KS p = 0.40), and every outbreak statistic is within |z| < 1.8 except the half-treated share in runs below 20 (z = 4.3).
+**This reproduction against the authors' runs** (`output/comparison/authors_*.csv`: the authors' 1,000 published runs rather than their printed summaries). All 15 network measures (agents with a tie, ties, Table 2, and the initial infection's degree, betweenness and eccentricity) have the authors' distribution (KS p ≥ 0.06) except transitivity (p = 0.048; mean 0.0247 against 0.0250). Of the 12 slopes, 11 are within |z| < 2 of the authors' exact slopes; main component size is at z = 2.1. The outbreak sizes have the authors' distribution (KS p = 0.65), and every outbreak statistic is within |z| < 1.9 except the largest outbreak (283 against 273, z = 2.5). Under the inferred rules: KS p = 0.40, and the half-treated share in runs below 20 at z = 4.3.
 
-The network rules recovered from Figures S4–S6 are the authors' own; the epidemic rules are not (table above).
-
-Running the authors' parameters on their own networks with their seeds ([`authors_model/`](authors_model/README.md)) gives the same initial infection in all 1,999 runs and the same diagnosis and treatment rates, but infections grow faster (median 171 against 156). The parameter file parses only against TITAN v1.2.0–v1.2.2 plus two entries no public version has, so the authors ran a branch of TITAN whose code is not public. With the injection act scale refitted on the 999 runs the authors did not publish (0.197 instead of 0.21), v1.2.2 gives their 1,000 published outcomes (KS p = 0.65, Figure S7 χ² p = 0.56).
+**The authors' rules in TITAN 3.3.2.** Running the authors' parameters on their own networks with their seeds in public TITAN v1.2.2 ([`authors_model/`](authors_model/README.md)) gives the same initial infection in all 1,999 runs and the same diagnosis and treatment rates, but infections grow faster (median 171 against 156). The parameter file parses only against TITAN v1.2.0–v1.2.2 plus two entries no public version has, so the authors ran a branch of TITAN whose code is not public. With the injection act scale refitted on the 999 runs the authors did not publish (0.197 instead of 0.21), v1.2.2 gives their 1,000 published outcomes (KS p = 0.65, Figure S7 χ² p = 0.56). `simulate.py` implements the same rules in this repository's TITAN 3.3.2. On the authors' 1,999 networks with their initial infections and the same act scale, it gives the outbreaks of v1.2.2 ([`authors_model/check_port.py`](authors_model/README.md#the-authors-rules-in-the-reproductions-model)): month-60 cases KS p = 0.72 at 0.21 and 0.07 at 0.197; mean infected at most 6% lower at every month, within |z| < 1.5; diagnosed and on ART at month 60, and months half treated, KS p ≥ 0.22.
 
 **The two halves swapped** ([`authors_model/`](authors_model/README.md#the-reproductions-networks-under-the-authors-rules)):
 
-| | Authors | This reproduction's networks, authors' rules (v1.2.2, act 0.197) | The authors' networks, this reproduction's model |
-|---|---|---|---|
-| Median cases | 156 | 150 | 151 |
-| Runs below 20 cases | 23.1% | 20.9% | 19.8% |
-| Months with at least half of infected on ART, runs below 20 | 46.7% | 50.6% | 62.8% |
-| Same, runs with 20 or more | 2.9% | 2.7% | 3.0% |
-| Outbreak sizes against the authors' runs, KS p | | 0.50 | 0.11 |
+| | Authors | This reproduction's networks, authors' rules (v1.2.2, act 0.197) | The authors' networks, this reproduction's model, authors' rules (act 0.199) | The same, inferred rules |
+|---|---|---|---|---|
+| Median cases | 156 | 150 | 155 | 151 |
+| Runs below 20 cases | 23.1% | 20.9% | 20.7% | 19.8% |
+| Months with at least half of infected on ART, runs below 20 | 46.7% | 50.6% | 45.9% | 62.8% |
+| Same, runs with 20 or more | 2.9% | 2.7% | 3.1% | 3.0% |
+| Mean infected, months 6 / 12 / 24 | 6.54 / 12.99 / 34.7 | | 6.93 / 13.44 / 35.2 | 9.19 / 18.1 / 44.7² |
+| Outbreak sizes against the authors' runs, KS p | | 0.50 | 0.47 | 0.11 |
 
-Under the authors' rules this reproduction's networks give the same outbreaks as the authors' networks (KS p = 0.89), and in this reproduction's model the authors' networks give the same outbreaks as its own (KS p = 0.24). The networks are interchangeable. The epidemic rules are not pinned down by the outcomes: the authors' rules and this reproduction's, each with one value fitted, give the same outbreak sizes, and only the ART share in small runs separates them, in favor of the authors' testing and treatment.
+² After the same number of steps (the inferred rules start at month 1 instead of t = 0).
+
+Under the authors' rules this reproduction's networks give the same outbreaks as the authors' networks (KS p = 0.89), and in this reproduction's model the authors' networks give the same outbreaks as its own (KS p = 0.61 under the authors' rules, 0.24 under the inferred ones). The networks are interchangeable. On the authors' networks the authors' rules give the authors' runs month by month (mean infected within |z| < 1.9 at every month); the inferred rules end at the same outbreak sizes, but run 30–40% ahead in months 6–24 (z = 5.1–5.6) and miss the ART share in small runs.
 
 ## Problems found in the previous version
 
@@ -133,22 +145,26 @@ Under the authors' rules this reproduction's networks give the same outbreaks as
 
 ## Rules
 
-**Stated in the paper or supplement:** 440 agents, 57.7% male, 84.7% PWID, no HIV; injection targets from Figure S1; highest target first, one tie type at a time, partners below their own target; agents with a tie within 10% of 420 and ties within 10% of 913; 60 months on a static network; 34% of injection acts shared; 13 condomless sex acts per partner per month; testing rises to 7.3% after ten diagnoses; injection acts per month calibrated.
+**Network: stated in the paper or supplement:** 440 agents, 57.7% male, 84.7% PWID, no HIV; injection targets from Figure S1; highest target first, one tie type at a time, partners below their own target; agents with a tie within 10% of 420 and ties within 10% of 913; static network.
 
-**Recovered from the published figures:** injection and sexual bins as observed counts over 360 PWID (Figures S1–S2 print three decimals; the top injection bin is 6/360 = 0.0167); effective sexual-injection bins and a sexual 3–4 bin of 0.0011, which is 4/3600 where the observed share is 4/360 (Figures S4–S6); a PWID's sexual partner is a non-PWID; no redraw of all-zero targets; top injection bin 26–54; ties 821–1,003 and the first 1,000 networks kept (Figures S4–S6, Table 2), with 379–461 agents with a tie (the authors' script); initial case with 8+ injection partners (Figure 4a); per-person injection-act multiplier, exponential with median 1, matching the supplement's "150 (IQR 60–300)" (Figure S7); testing 3.4% per month (Section 3.2; base model); ART capped at 41% (men) and 47% (women) of the diagnosed (Section 3.2; base model).
+**Network: recovered from the published figures** (all confirmed by the authors' files, table above): injection and sexual bins as observed counts over 360 PWID (Figures S1–S2 print three decimals; the top injection bin is 6/360 = 0.0167); effective sexual-injection bins and a sexual 3–4 bin of 0.0011, which is 4/3600 where the observed share is 4/360 (Figures S4–S6); a PWID's sexual partner is a non-PWID; no redraw of all-zero targets; top injection bin 26–54; ties 821–1,003 and the first 1,000 networks kept (Figures S4–S6, Table 2), with 379–461 agents with a tie (the authors' script); initial case with 8+ injection partners (Figure 4a).
 
-**From the base model (TITAN 2019, commit `5157906`; TITAN 2020):** per-act risk 0.007 (injection) and 0.001 (sex) by ART adherence level; ×4.3 in the month of infection and the next; ×0.47 once diagnosed (without it the fit is far worse); 40.5% adherent; at least one injection act per partnership-month; sex acts drawn twice from Poisson (as TITAN does).
+**Epidemic: the authors' parameter file, as TITAN v1.2.2 applies it** (`simulate.py` docstring for the details): 61 monthly steps (t = 0–60), the initial case converted at t = 0; injection max(1, Poisson(*n* × *c*)) acts per partnership-month with *n* = 75 if the infected partner is a man and 5 if a woman, 17% or 32.1% of them shared, per-act risk 0.006 scaled by ART level; sex Poisson(Poisson(13)) acts, condoms in 10% (men) or 20% (women), per-act risk by the uninfected partner's role (sex roles 50/50 within each sex), ×0.3 and more condom use once diagnosed; ×4.3 in the month of infection and the next; testing 2.02% (men) or 2.0% (women) a month; partner tracing from the 11th diagnosis (8% of a newly diagnosed person's partners, 94.7% of traced positives diagnosed the next month); ART started while fewer than 70% of the diagnosed of the same sex are on it, 40% adherent, never stopped.
 
-**Calibrated:** 3.64 injection acts per partnership per month for the median person: the vertex of a quadratic fitted to the Figure S7 χ² over 2,000 separate runs per grid value (the curve is flat near its minimum).
+**Calibrated:** the injection act scale *c*, 0.199 (the authors' file: 0.21): the vertex of a quadratic fitted to the Figure S7 χ² over 2,000 separate runs per grid value (the curve is flat near its minimum).
+
+**Inferred before the release (`--rules inferred`):** 60 steps from month 1; per-person injection-act multiplier, exponential with median 1, matching the supplement's "150 (IQR 60–300)" (Figure S7); 3.64 injection acts per partnership-month for the median person (calibrated), 34% shared; per-act risk 0.007 (injection) and 0.001 (sex) by ART adherence level (TITAN 2019, commit `5157906`; TITAN 2020); ×4.3 in the month of infection and the next; ×0.47 once diagnosed; 13 condomless sex acts a month, drawn twice from Poisson; testing 3.4% per month (Section 3.2; base model), 7.3% once ten people are diagnosed; ART capped at 41% (men) and 47% (women) of the diagnosed, 40.5% adherent (Section 3.2; base model); at least one injection act per partnership-month.
 
 ## Runtime overrides in TITAN
 
-`simulate.py` does not edit `../titan` on disk, but overrides four TITAN methods at import time to match the 2019–2020 base model without changing TITAN 3.3.2 globally:
+`simulate.py` does not edit `../titan` on disk, but replaces TITAN methods at import time (`install`) to apply one rule set without changing TITAN 3.3.2 globally. The authors' rules (default):
 
-- `HIV.get_transmission_probability` — uses the 2019 per-act risks by ART adherence level (levels 0–5), the two-month acute multiplier (×4.3), and the ×0.47 diagnosis risk reduction.
-- `HAART.initiate` — assigns the 2019 adherence level (`5` if adherent, otherwise uniform `1–4`) alongside TITAN's coverage cap.
-- `Injection.get_num_acts` — applies the per-person exponential act multiplier and the 2019/2020 minimum of one injection act per discordant partnership-month.
-- `TITAN.make_agent_zero` — wraps TITAN's agent-zero selection to record which agent was initially infected.
+- `Injection.get_num_acts`, `Sex.get_num_acts` — the act counts of v1.2.2 (by the infected partner's sex; at least one injection act; Poisson(Poisson(13)) sex acts).
+- `HIV.get_transmission_probability` — v1.2.2's shared-act and condom draws, per-act risks by sex role and ART level, acute and diagnosis factors.
+- `HIV.update_agent`, `HIV.diagnose` — testing by sex, partner tracing from the 11th diagnosis, and the diagnosis of traced partners.
+- `HAART.update_agent` — ART start under the 70% cap, adherence levels, no discontinuation.
+
+The inferred rules (`--rules inferred`): `HIV.get_transmission_probability` (2019 per-act risks, ×0.47 once diagnosed), `HAART.initiate` (2019 adherence levels under the 41%/47% cap) and `Injection.get_num_acts` (per-person multiplier, at least one act). Under both, `TITAN.make_agent_zero` is wrapped to record the initial infection, and `check_titan_defaults` confirms every other TITAN setting relied on.
 
 Because these patches apply at import time, do not import `reproduction/simulate.py` in the same Python process as unmodified TITAN simulations.
 
@@ -156,14 +172,13 @@ Because these patches apply at import time, do not import `reproduction/simulate
 
 Not every comparison in [Results](#results) is an independent held-out check:
 
-- **Fitted parameters (8 continuous values):** 6 effective sexual-injection target-bin probabilities and 1 sexual 3–4 bin probability (fitted to the authors' 2,000 realized curves in Figures S4–S6), plus 1 median injection-act rate (fitted to Figure S7). Matching Figures S4–S6 and Figure S7 is therefore a goodness-of-fit check rather than an out-of-sample test.
-- **Model/discrete choices informed by the published results or 2019 base model:** exponential per-person injection-act multiplier (matching the supplement's 150 IQR 60–300), 3.4% baseline monthly testing (inferred from the 46.7% ART-time statistic in small runs, read as more than half treated, and the 2019 base model), 41%/47% ART coverage cap, ≥10 diagnosis alert threshold, PWID-to-non-PWID sexual pairing, and ≥8 injection partners for agent zero.
-- **Held-out tests (not fitted directly):** the 7 structural measures of Table 2 (density, betweenness, distance, diameter, centralization, two-core, transitivity), connected components and agents with a tie, the remaining outbreak statistics (SD, range, share below 20, mean of 20+ runs, half-treated time in 20+ runs), and all 12 regression slopes of Figures 3 and 4.
+- **Fitted parameters (8 continuous values):** 6 effective sexual-injection target-bin probabilities and 1 sexual 3–4 bin probability (fitted to the authors' 2,000 realized curves in Figures S4–S6), plus the injection act scale (fitted to Figure S7). Matching Figures S4–S6 and Figure S7 is therefore a goodness-of-fit check rather than an out-of-sample test.
+- **Taken from the authors' parameter file:** every other epidemic value. The authors chose them for their own calibration, so agreement with their outcomes tests the port and the networks more than the values themselves. The outcome distribution alone constrains them only loosely: the inferred rules match it too, and only the ART share in small runs and the monthly course tell the two apart.
+- **Held-out tests (not fitted directly):** the 7 structural measures of Table 2 (density, betweenness, distance, diameter, centralization, two-core, transitivity), connected components and agents with a tie, the remaining outbreak statistics (SD, range, share below 20, mean of 20+ runs, both half-treated shares), all 12 regression slopes of Figures 3 and 4, and, on the authors' networks, the monthly course of their runs.
 
 ## What remains open
 
-- The authors' code: a branch of TITAN v1.2.0–v1.2.2, run under PyPy. In public v1.2.2 their parameters give outbreaks about 10% larger than theirs; 6% fewer injection acts close the gap at month 60 but not in months 6–12, so only the branch can settle the rest.
-- Runs cannot match one by one, even with the authors' seeds: transmission draws follow the order in which the branch created the ties, which the edgelists do not record. The same network and initial infection with another run seed give a rank correlation of only 0.07 between outcomes, so little is lost. This reproduction does not copy the 115 recurring networks either.
-- This reproduction's epidemic rules differ from the authors' (table above) yet match the published outcome distribution: its testing, ART, injection and sex values compensate for each other. Its own TITAN 3.3.2 model has not been refitted with the authors' rules; the check above uses v1.2.2 instead.
-- The paper's stated 1.7% testing is neither the parameter file's 2.02% nor this reproduction's 3.4%; the supplement's mean of 176 (an earlier calibration stage) conflicts with Figure S7.
-- Unfiltered networks carry about 3 more ties than the authors' (994.3 against 991.3) and the filter counts all ties, so 52.8% pass it against their 55.6%; the filtered ties match. The authors' injection curves dip at degrees 24–25, which uniform draws within the 16–25 bin cannot produce.
+- The authors' code: a branch of TITAN v1.2.0–v1.2.2, run under PyPy. In public v1.2.2, and in its port here, their parameters give outbreaks about 10% larger than theirs; the act scale refitted to 0.197–0.199 closes the gap at month 60, and on the authors' networks the port then follows their runs month by month (within |z| < 1.9), but only the branch can say where the difference lies.
+- Runs cannot match one by one, even with the authors' seeds: transmission draws follow the order in which the branch created the ties, which the edgelists do not record. Runs on the same network with the same initial infection agree only in part: rank correlation 0.48 between v1.2.2 with the authors' seeds and the authors' runs, 0.43 between this reproduction's model (other seeds) and the authors' runs, mostly through the initial infection's sex. With the run seeds shifted by one, v1.2.2 draws another initial infection in 98% of runs and the correlation falls to 0.08.
+- The paper's stated 1.7% testing is neither the parameter file's 2.02% nor the inferred 3.4%; the supplement's mean of 176 (an earlier calibration stage) conflicts with Figure S7.
+- Unfiltered networks carry about 3 more ties than the authors' (994.3 against 991.3) and the filter counts all ties, so 52.8% pass it against their 55.6%; the filtered ties match, and the reproduction's filter gives the authors' pass/fail flag on all 2,000 of their networks. The authors' injection curves dip at degrees 24–25, which uniform draws within the 16–25 bin cannot produce.

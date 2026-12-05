@@ -16,12 +16,16 @@ order (injection ties first) and with injection ties last (the order in network.
 plus the closure probability at which injection ties last give the observed mean transitivity.
 
 Outbreaks, 1,000 runs each on the reproduction's evaluation seeds:
-  baseline                     no closure, the reproduction's 3.64 injection acts per partnership-month
-  closure_0.25 ... closure_1   the reproduction's order, 3.64 acts
-  closure_1_recalibrated       full closure, acts recalibrated to Figure S7 (the reproduction's method)
-  late_baseline                injection ties last, no closure, 3.64 acts
-  late_matched                 injection ties last, matched closure, 3.64 acts
+  baseline                     no closure, the reproduction's calibrated injection act scale
+  closure_0.25 ... closure_1   the reproduction's order, the same act scale
+  closure_1_recalibrated       full closure, act scale recalibrated to Figure S7 (the reproduction's
+                               method)
+  late_baseline                injection ties last, no closure, the same act scale
+  late_matched                 injection ties last, matched closure, the same act scale
   late_matched_recalibrated    the same, recalibrated to Figure S7
+
+The act scale is the authors' calibration.injection.act (the reproduction's default rules), read
+from ../reproduction/output/runs.csv.
 
 Writes output/reproduction_model/.
 """
@@ -58,7 +62,12 @@ repro_network = _load("reproduction_network", REPRODUCTION / "network.py")
 
 OUT = HERE / "output" / "reproduction_model"
 RUNS = OUT / "runs"
-REPRODUCTION_ACTS = 3.64  # chosen in ../reproduction/output/calibration.csv
+# the act scale chosen in ../reproduction/output/calibration.csv
+REPRODUCTION_ACTS = float(
+    pd.read_csv(
+        REPRODUCTION / "output" / "runs.csv", usecols=["injection_acts"]
+    ).injection_acts.iloc[0]
+)
 REPRODUCTION_ORDER = tuple(repro_network.ORDER)  # injection ties first
 LATE_ORDER = ("Sex", "SexInj", "Inj")  # injection ties last
 GRID = tuple(round(float(x), 2) for x in np.arange(0, 1.0001, 0.1))
@@ -321,7 +330,7 @@ def table_outbreaks(runs, figures):
             [
                 LABELS.get(name, name.replace("_", " ")),
                 f"{r.closure.iloc[0]:g}",
-                f"{r.injection_acts.iloc[0]:.2f}",
+                f"{r.injection_acts.iloc[0]:.3g}",
                 f"{r.transitivity.mean():.3f}",
                 f"{np.median(cases):.0f} ({lo:.0f}–{hi:.0f})",
                 f"{(~big).mean():.1%}",
@@ -335,7 +344,7 @@ def table_outbreaks(runs, figures):
         [
             "Condition",
             "Closure",
-            "Injection acts",
+            "Injection act scale",
             "Transitivity",
             "Median infections (95% CI)",
             "< 20 infections",
@@ -491,7 +500,7 @@ def report():
         ),
         ("Closure sweep", table_sweep(networks, figures)),
         (
-            "Injection acts recalibrated to Figure S7 (2,000 runs per value, calibration seeds)",
+            "Injection act scale recalibrated to Figure S7 (2,000 runs per value, calibration seeds)",
             figures.md_table(
                 list(chosen.columns),
                 [

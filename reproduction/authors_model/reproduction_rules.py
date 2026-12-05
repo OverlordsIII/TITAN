@@ -2,18 +2,21 @@
 
 The reproduction (../simulate.py) builds its own networks. This script gives it the authors' t = 0
 networks instead, each with the authors' initial infection, and leaves everything else as
-simulate.py has it (TITAN 3.3.2 with the recovered rules, injection acts as calibrated). Against
-the authors' runs on the same networks, any difference is the transmission, testing and
-treatment rules alone. It also checks that the reproduction's network measures
+simulate.py has it (TITAN 3.3.2 with the authors' rules, or with --rules inferred the rules
+inferred before the release; the calibrated value from ../output/runs.csv unless --acts is
+given). Against the authors' runs on the same networks, any difference is the transmission,
+testing and treatment rules alone. It also checks that the reproduction's network measures
 (simulate.network_metrics, initial_case_row) give the authors' values (their script 1) on every
 network.
 
 Agents are numbered 0-439 within each run's block of 440 agent ids. Agents without a tie are not
 in the edgelists; they are created as non-PWID men and never enter the epidemic. Model seeds are
-1-1000 in the order of the published runs. Writes output/reproduction_rules/: runs.csv,
-measures.csv (largest relative difference from the authors' measures) and comparison.csv (outbreak
-statistics against the authors' runs; outbreak sizes against the authors' runs and against the
-reproduction's own runs). Runs in the reproduction's environment:
+1-1000 in the order of the published runs; with --all the 1,000 unpublished runs follow (seeds
+1001-2000; two of them, with no seeds or outcome in the authors' dataset, have networks). Writes to --out (default output/reproduction_rules/): runs.csv (with the number
+infected at each step, m00-m60 or m01-m60), measures.csv (largest relative difference from the
+authors' measures) and comparison.csv (outbreak statistics against the authors' published runs;
+outbreak sizes against the authors' runs and against the reproduction's own runs). Runs in the
+reproduction's environment:
 
     python reproduction_rules.py --authors /path/to/scott-county-scripts
 """
@@ -56,10 +59,18 @@ MEASURES = [  # network measures of the authors' script 1, as columns of both ta
     "ii_eccentricity",
 ]
 _RUN = {}  # the network and initial infection of the run in progress, per worker
+_FILTER = (
+    net.accepted
+)  # the size filter: checked against the authors' flag, not applied
+
+
+def _any_size(people, ties):
+    return True
 
 
 def read_network(path):
-    """An edgelist as a reproduction Network (agents 0-439) and its initial infection."""
+    """An edgelist as a reproduction Network (agents 0-439), its initial infection, and whether it
+    passes the reproduction's size filter."""
     agents, ties = {}, []
     for line in path.read_text().splitlines():
         left, right, bond = line.split("|")
@@ -77,8 +88,14 @@ def read_network(path):
         people.append((pid, {"HM": "M", "HF": "F"}[sex_type], drug_type == "Inj"))
     edges = [(a - first, b - first, bond) for a, b, bond in ties]
     (zero,) = [aid - first for aid, v in agents.items() if v[2]]
-    network = net.Network(people, {}, edges, net.accepted(*net.network_size(edges)))
-    return network, zero
+    network = net.Network(people, {}, edges, True)
+    return network, zero, _FILTER(*net.network_size(edges))
+
+
+def edgelist(edges, stem):
+    """Run _kf803m_ (no seeds, no outputs) has the file _kf803m_Edgelist_t0.txt."""
+    path = edges / f"{stem}_Edgelist_t0.txt"
+    return path if path.exists() else edges / f"{stem.rstrip('_')}_Edgelist_t0.txt"
 
 
 def _network_for(seed, closure=0.0, order=None):
@@ -93,14 +110,16 @@ def _authors_agent_zero(model):
 
 
 def run(job):
-    seed, run_id, path, acts = job
+    seed, run_id, path, acts, rules = job
+    simulate.install(rules)
     simulate.network_for = _network_for
     simulate._titan_make_agent_zero = _authors_agent_zero
-    network, zero = read_network(Path(path))
+    net.accepted = _any_size  # the unpublished networks include ones the filter rejects
+    network, zero, passes = read_network(Path(path))
     _RUN.update(seed=seed, network=network, zero=zero)
-    row = simulate.simulate((seed, acts, True))
+    row = simulate.simulate((seed, acts, True, 0.0, None))  # with the monthly curve
     assert row["ii_id"] == zero
-    return dict(run_id=run_id, **row)
+    return dict(run_id=run_id, passes_filter=passes, **row)
 
 
 def check_measures(runs, ref):
@@ -118,18 +137,32 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--authors", required=True, help="scott-county-scripts clone")
     parser.add_argument("--acts", type=float, default=None, help="default: runs.csv")
+    parser.add_argument("--rules", choices=simulate.RULE_SETS, default="authors")
+    parser.add_argument(
+        "--reproduction",
+        type=Path,
+        default=None,
+        help="the reproduction's own runs (default: ../output/runs.csv for the authors' "
+        "rules, ../output/inferred/runs.csv for the inferred rules)",
+    )
+    parser.add_argument("--all", action="store_true", help="the unpublished runs too")
+    parser.add_argument("--out", type=Path, default=OUT)
     parser.add_argument("--workers", type=int, default=min(16, os.cpu_count() or 1))
     args = parser.parse_args()
     authors = Path(args.authors)
     edges = authors / "03_raw_model_outputs" / "network_edgelists_t0"
-    reproduction = pd.read_csv(HERE.parent / "output" / "runs.csv")
+    own = args.reproduction or HERE.parent / "output" / (
+        "runs.csv" if args.rules == "authors" else "inferred/runs.csv"
+    )
+    reproduction = pd.read_csv(own)
     acts = args.acts or float(reproduction.injection_acts.iloc[0])
 
-    ref = pd.read_csv(compare.AUTHORS).query("published == 1")
-    ref = ref.sort_values("published_order")
+    every = pd.read_csv(compare.AUTHORS, dtype={"run_id": str})
+    ref = every.query("published == 1").sort_values("published_order")
+    order = pd.concat([ref, every.query("published == 0")]) if args.all else ref
     jobs = [
-        (seed, r.run_id, str(edges / f"{r.edgelist}_Edgelist_t0.txt"), acts)
-        for seed, r in enumerate(ref.itertuples(), 1)
+        (seed, r.run_id, str(edgelist(edges, r.edgelist)), acts, args.rules)
+        for seed, r in enumerate(order.itertuples(), 1)
     ]
     with ProcessPoolExecutor(
         args.workers,
@@ -137,14 +170,19 @@ def main():
         initializer=simulate._quiet,
     ) as pool:
         rows = list(pool.map(run, jobs, chunksize=8))
-    runs = pd.DataFrame(rows)
-    OUT.mkdir(parents=True, exist_ok=True)
-    runs.to_csv(OUT / "runs.csv", index=False)
+    runs = pd.DataFrame(rows).drop(columns=["closure", "order"])
+    runs.insert(1, "published", runs.run_id.isin(set(ref.run_id)).astype(int))
+    out = args.out
+    out.mkdir(parents=True, exist_ok=True)
+    runs.to_csv(out / "runs.csv", index=False)
 
-    measures = check_measures(runs, ref)
+    flags = runs.merge(every, on="run_id", suffixes=("", "_authors"))
+    assert (flags.passes_filter == flags.passes_filter_authors).all()
+    measures = check_measures(runs, every)
     pd.Series(measures, name="largest_relative_difference").rename_axis(
         "measure"
-    ).to_csv(OUT / "measures.csv")
+    ).to_csv(out / "measures.csv")
+    runs = runs[runs.published == 1]
     print("largest relative difference from the authors' network measures:")
     for m, v in measures.items():
         print(f"  {m:16s} {v:.2e}")
@@ -173,7 +211,7 @@ def main():
         ),
     ]
     table = pd.concat([table, pd.DataFrame(extra)], ignore_index=True)
-    table.to_csv(OUT / "comparison.csv", index=False)
+    table.to_csv(out / "comparison.csv", index=False)
     with pd.option_context("display.width", 200):
         print(table.to_string(index=False, float_format=lambda v: f"{v:.4g}"))
 

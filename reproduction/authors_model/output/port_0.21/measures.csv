@@ -1,0 +1,17 @@
+measure,largest_relative_difference
+people,0.0
+ties,0.0
+components,0.0
+main_size,0.0
+density,4.959271760107184e-10
+betweenness,9.099966088742589e-11
+distance,1.526032861804263e-10
+diameter,0.0
+centralization,4.877849589862221e-10
+two_core,3.482758041476058e-10
+transitivity,3.2233323997219786e-10
+ii_degree,0.0
+ii_betweenness,4.67638146161288e-10
+ii_closeness,1.6503663144046833e-10
+ii_eigenvector,4.87088169361753e-10
+ii_eccentricity,0.0
