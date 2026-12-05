@@ -18,9 +18,12 @@ demographics:
         prob: .332
         min: 50
         max: 64
-    sex_type:
+        sex_type:
       HM:
         ppl: 0.495
+        incar:
+          init: 0.0
+          prob: 0.05
         sex_role:
           init:
             insertive: 1.0
@@ -103,6 +106,9 @@ demographics:
                     value_type: float
       HF:
         ppl: 0.505
+        incar:
+          init: 0.0
+          prob: 0.05
         sex_role:
           init:
             receptive: 1.0
