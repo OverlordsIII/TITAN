@@ -4,7 +4,7 @@ Written by reproduction_model.py.
 
 ## Baseline check
 
-baseline: all 1000 runs and 44 columns equal ../reproduction/output/runs.csv
+baseline: all 1000 runs and 45 columns equal ../reproduction/output/runs.csv
 
 ## Network measures (1,000 networks each)
 

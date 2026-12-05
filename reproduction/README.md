@@ -4,6 +4,8 @@ Singleton AL, Marshall BDL, Bessey S, Harrison MT, Galvani AP, Yedinak JL, Jacka
 
 [`study.ipynb`](study.ipynb) runs everything from scratch: it builds networks with [`network.py`](network.py), keeps the first 1,000 that pass the authors' filter, runs this repository's TITAN for 60 months on each ([`simulate.py`](simulate.py)), and compares every published result ([`compare.py`](compare.py)). [`study.html`](study.html) is the executed export. On this combined branch, `../titan` adds only the opt-in `triadic_closure.prob` parameter (default `0`, leaving default behavior unchanged); `simulate.py` overrides four methods at runtime (see [Runtime overrides in TITAN](#runtime-overrides-in-titan)).
 
+In December 2026 the authors released their parameter file, per-run data and the network of every run. [`authors_model/`](authors_model) runs their parameters on their networks with their seeds in public TITAN, and [Checked against the authors' files](#checked-against-the-authors-files) compares this reproduction's rules with theirs.
+
 ## Run
 
 From this folder, with Python 3.12 (tested) or 3.9 and later:
@@ -21,6 +23,8 @@ PYTHONHASHSEED=0 python simulate.py --workers 16   # output/calibration.csv, out
 python compare.py                                   # output/comparison/*.csv
 ```
 
+`compare.py` also compares the runs with the authors' own 1,000 runs when `data/authors_runs.csv` is present (`output/comparison/authors_*.csv`). That file is written from a clone of the authors' repository with `python data/extract_authors.py /path/to/scott-county-scripts`.
+
 `simulate.py` imports `titan` from this repository. Results are deterministic for a given seed.
 
 `network.build_network(..., closure, order)` and `simulate.py --closure P --order Sex,SexInj,Inj` add the triadic closure of the transitivity extension ([`../transitivity`](../transitivity), `reproduction_model.py`). With the defaults (no closure, injection ties first) the networks and runs are the ones reported here, unchanged.
@@ -37,8 +41,10 @@ python compare.py                                   # output/comparison/*.csv
 | `data/figure_s4_s6_curves.csv` | The authors' 2,000 simulated degree curves, extracted from the vector Figures S4–S6. |
 | `data/figure_s7.csv`, `data/table2.csv` | Figure S7 histogram (exact, from the vector figure) and Table 2. |
 | `data/figure3_4_lines.csv` | The 12 regression lines of Figures 3 and 4, digitized. |
+| `data/authors_runs.csv` | The authors' 2,000 runs: seeds, published flag, outcome, network measures, initial infection ([`data/extract_authors.py`](data/extract_authors.py), from their December 2026 release). |
 | `output/` | Calibration, the 1,000 runs, comparison tables. |
 | `previous_version/` | The earlier reproduction (scripts, notebook and outputs) for comparison. |
+| `authors_model/` | The authors' parameter file on their 2,000 networks in TITAN v1.2.2, compared with their runs month by month; this reproduction's model on the authors' networks; this reproduction's networks under the authors' rules ([README](authors_model/README.md)). |
 
 ## Results
 
@@ -51,8 +57,8 @@ python compare.py                                   # output/comparison/*.csv
 | Range | 1–273 | 1–283 | 1–254 |
 | Runs below 20 cases | 23.1% | 21.7% (19.2–24.4) | 29.6% |
 | Mean of runs with 20 or more | 165 | 166.7 (162.4–170.7) | 177 |
-| Months with most infected on ART, runs below 20 | 46.7% | 47.1% (42.0–52.1) | 37.6% |
-| Months with most infected on ART, runs with 20 or more | 2.9% | 0.9% (0.5–1.2) | 29.6% |
+| Months with at least half of infected on ART, runs below 20 | 46.7% | 60.5% (55.8–64.9) | 37.6%¹ |
+| Months with at least half of infected on ART, runs with 20 or more | 2.9% | 2.6% (2.0–3.2) | 29.6%¹ |
 | Figure S7, 20 bins | | two-sample χ² 26.0 (df 19), p = 0.13 | not tested |
 | Agents with a tie | 421 (SD 6.6), 385–435 | 420.6 (6.3), 395–437 | 415.3 (7.9) |
 | Ties | 950 (38.5), 821–1,003 | 948.1 (38.4), 822–1,003 | 943.3 (42.6) |
@@ -63,7 +69,53 @@ python compare.py                                   # output/comparison/*.csv
 | Figure 3 regression slopes (9) | digitized | all \|z\| < 1.4 | signs only |
 | Figure 4 regression slopes (3) | digitized | all \|z\| < 1.8 | signs only, other variables |
 
-Every published value is matched within sampling error (outbreak statistics and slopes compared as two estimates from 1,000 runs each) except one: the share of months with most infected people on ART in runs of 20+ cases, 0.9% against 2.9% (about one month per run). Under the ART cap such months occur only while a handful of people are infected, so the gap points to a slightly longer early phase in the authors' runs.
+¹ Months with more than half of the infected on ART.
+
+Every published value is matched within sampling error (outbreak statistics and slopes compared as two estimates from 1,000 runs each) except one: the share of months with at least half of the infected on ART in runs below 20 cases, 60.5% against 46.7%. The authors' script counts months with ART / HIV ≥ 0.5 over months 0–60. Before that script was available this reproduction counted months with more than half, which gave 47.1% and 0.9% against 46.7% and 2.9%, and its testing rate of 3.4% was inferred under that reading. With the authors' definition the 20+ statistic matches, and the small-run statistic calls for less testing; the authors' parameter file has 2.0%.
+
+## Checked against the authors' files
+
+The authors' parameter file (`TITAN_parameters_final_run.yml`), their analysis dataset and their scripts, against the rules of this reproduction:
+
+| | This reproduction | Authors | |
+|---|---|---|---|
+| Injection target bins | Observed counts over 360 PWID; bins 3–4, 5–7, 8–9, 10–15, 16–25, 26–54 | 0.097, 0.331, 0.172, 0.147, 0.108, 0.042, 0.061, 0.025, 0.017; same bins (top bin 26 to 55, exclusive) | ✓ |
+| Sexual target bins | 0.786, 0.163, 0.051, 0.0011 (3–4) | 0.778, 0.161, 0.050, 0.0011 (3–4) | ✓ |
+| Sexual-injection target bins | Fitted: 0.359, 0.430, 0.127, 0.040, 0.030, 0.014 (5–8) | 0.36, 0.43, 0.13, 0.04, 0.03, 0.014 (5–8) | ✓ |
+| A PWID's sexual partner | Non-PWID | `assort_mix`: non-PWID | ✓ |
+| Networks recurring | 115, from Figures S4–S6 | 115 population seeds used 2–4 times | ✓ |
+| Filter | 821–1,003 ties, first 1,000 kept; 378–462 agents with a tie | 821–1,003 ties, 379–461 agents with a tie, first 1,000 in file order | ✓ (now 379–461; same networks) |
+| Networks passing the filter | 52.8%; the figures suggested 58% | 55.6% (1,112 of 2,000) | ✗ |
+| Initial case | 8+ partners in ties allowing injection | `agent_zero`: injection, 8 | ✓ |
+| Acute infection | ×4.3, month of infection and the next | ×4.3, duration 2 | ✓ |
+| Time | 60 steps, initial case at month 1 | 61 steps (t = 0–60), initial case and first transmission at t = 0 | ✗ |
+| Injection acts | max(1, Poisson(3.64 × *a*)), *a* exponential per person; 34% shared | max(1, Poisson(*n* × 0.21)) with *n* = 75 if the infected partner is a man, 5 if a woman; 17% (men) or 32.1% (women) shared | ✗ |
+| Per-act injection risk | 0.007 | 0.006 | ✗ |
+| Sex acts | 13 a month, no condoms, per-act risk 0.001 | Poisson(13); condoms in 10% (men) or 20% (women) of acts; per-act risk by the uninfected partner's role, 0.0011 receptive, 0.0004 insertive, 0.00745 versatile | ✗ |
+| Once diagnosed | Per-act risk ×0.47 | Injection unchanged; sex ×0.3 and fewer unprotected acts | ✗ |
+| Testing | 3.4% a month; 7.3% once 10 are diagnosed | 2.02% (men), 2.0% (women); from the 11th diagnosis, 8% of a newly diagnosed person's partners are traced and 94.7% of traced positives diagnosed | ✗ |
+| ART | Capped at 41% (men) and 47% (women) of the diagnosed; 40.5% adherent | Capped at 70%; 40% adherent | ✗ |
+| ART statistic | More than half, months 1–60 | At least half, months 0–60 | ✗ (now the authors') |
+
+**What was read off the figures.** The authors' per-run data ([`data/authors_runs.csv`](data/authors_runs.csv)) confirm the extraction: every curve value taken from the vector Figures S4–S6 equals the authors' degree counts in all 2,000 runs (values clipped at the top of the plots excepted); their 1,000 outcomes, binned at the extracted Figure S7 edges, give the published counts except for 2 runs that sit on a bin edge; the 12 digitized regression lines are within 0.05 standard errors of the authors' exact OLS slopes, except transitivity (1,700 against 2,157, SE 697).
+
+**This reproduction against the authors' runs** (`output/comparison/authors_*.csv`: the authors' 1,000 published runs rather than their printed summaries). All 15 network measures (agents with a tie, ties, Table 2, and the initial infection's degree, betweenness and eccentricity) have the authors' distribution (KS p ≥ 0.06) except transitivity (p = 0.048; mean 0.0247 against 0.0250). All 12 slopes are within |z| < 1.7 of the authors' exact slopes. The outbreak sizes have the authors' distribution (KS p = 0.40), and every outbreak statistic is within |z| < 1.8 except the half-treated share in runs below 20 (z = 4.3).
+
+The network rules recovered from Figures S4–S6 are the authors' own; the epidemic rules are not (table above).
+
+Running the authors' parameters on their own networks with their seeds ([`authors_model/`](authors_model/README.md)) gives the same initial infection in all 1,999 runs and the same diagnosis and treatment rates, but infections grow faster (median 171 against 156). The parameter file parses only against TITAN v1.2.0–v1.2.2 plus two entries no public version has, so the authors ran a branch of TITAN whose code is not public. With the injection act scale refitted on the 999 runs the authors did not publish (0.197 instead of 0.21), v1.2.2 gives their 1,000 published outcomes (KS p = 0.65, Figure S7 χ² p = 0.56).
+
+**The two halves swapped** ([`authors_model/`](authors_model/README.md#the-reproductions-networks-under-the-authors-rules)):
+
+| | Authors | This reproduction's networks, authors' rules (v1.2.2, act 0.197) | The authors' networks, this reproduction's model |
+|---|---|---|---|
+| Median cases | 156 | 150 | 151 |
+| Runs below 20 cases | 23.1% | 20.9% | 19.8% |
+| Months with at least half of infected on ART, runs below 20 | 46.7% | 50.6% | 62.8% |
+| Same, runs with 20 or more | 2.9% | 2.7% | 3.0% |
+| Outbreak sizes against the authors' runs, KS p | | 0.50 | 0.11 |
+
+Under the authors' rules this reproduction's networks give the same outbreaks as the authors' networks (KS p = 0.89), and in this reproduction's model the authors' networks give the same outbreaks as its own (KS p = 0.24). The networks are interchangeable. The epidemic rules are not pinned down by the outcomes: the authors' rules and this reproduction's, each with one value fitted, give the same outbreak sizes, and only the ART share in small runs separates them, in favor of the authors' testing and treatment.
 
 ## Problems found in the previous version
 
@@ -83,7 +135,7 @@ Every published value is matched within sampling error (outbreak statistics and 
 
 **Stated in the paper or supplement:** 440 agents, 57.7% male, 84.7% PWID, no HIV; injection targets from Figure S1; highest target first, one tie type at a time, partners below their own target; agents with a tie within 10% of 420 and ties within 10% of 913; 60 months on a static network; 34% of injection acts shared; 13 condomless sex acts per partner per month; testing rises to 7.3% after ten diagnoses; injection acts per month calibrated.
 
-**Recovered from the published figures:** injection and sexual bins as observed counts over 360 PWID (Figures S1–S2 print three decimals; the top injection bin is 6/360 = 0.0167); effective sexual-injection bins and a sexual 3–4 bin of 0.0011, which is 4/3600 where the observed share is 4/360 (Figures S4–S6); a PWID's sexual partner is a non-PWID; no redraw of all-zero targets; top injection bin 26–54; ties 821–1,003 and the first 1,000 networks kept (Figures S4–S6, Table 2); initial case with 8+ injection partners (Figure 4a); per-person injection-act multiplier, exponential with median 1, matching the supplement's "150 (IQR 60–300)" (Figure S7); testing 3.4% per month (Section 3.2; base model); ART capped at 41% (men) and 47% (women) of the diagnosed (Section 3.2; base model).
+**Recovered from the published figures:** injection and sexual bins as observed counts over 360 PWID (Figures S1–S2 print three decimals; the top injection bin is 6/360 = 0.0167); effective sexual-injection bins and a sexual 3–4 bin of 0.0011, which is 4/3600 where the observed share is 4/360 (Figures S4–S6); a PWID's sexual partner is a non-PWID; no redraw of all-zero targets; top injection bin 26–54; ties 821–1,003 and the first 1,000 networks kept (Figures S4–S6, Table 2), with 379–461 agents with a tie (the authors' script); initial case with 8+ injection partners (Figure 4a); per-person injection-act multiplier, exponential with median 1, matching the supplement's "150 (IQR 60–300)" (Figure S7); testing 3.4% per month (Section 3.2; base model); ART capped at 41% (men) and 47% (women) of the diagnosed (Section 3.2; base model).
 
 **From the base model (TITAN 2019, commit `5157906`; TITAN 2020):** per-act risk 0.007 (injection) and 0.001 (sex) by ART adherence level; ×4.3 in the month of infection and the next; ×0.47 once diagnosed (without it the fit is far worse); 40.5% adherent; at least one injection act per partnership-month; sex acts drawn twice from Poisson (as TITAN does).
 
@@ -105,13 +157,13 @@ Because these patches apply at import time, do not import `reproduction/simulate
 Not every comparison in [Results](#results) is an independent held-out check:
 
 - **Fitted parameters (8 continuous values):** 6 effective sexual-injection target-bin probabilities and 1 sexual 3–4 bin probability (fitted to the authors' 2,000 realized curves in Figures S4–S6), plus 1 median injection-act rate (fitted to Figure S7). Matching Figures S4–S6 and Figure S7 is therefore a goodness-of-fit check rather than an out-of-sample test.
-- **Model/discrete choices informed by the published results or 2019 base model:** exponential per-person injection-act multiplier (matching the supplement's 150 IQR 60–300), 3.4% baseline monthly testing (inferred from the 46.7% ART-time statistic in small runs and the 2019 base model), 41%/47% ART coverage cap, ≥10 diagnosis alert threshold, PWID-to-non-PWID sexual pairing, and ≥8 injection partners for agent zero.
-- **Held-out tests (not fitted directly):** the 7 structural measures of Table 2 (density, betweenness, distance, diameter, centralization, two-core, transitivity), connected components and agents with a tie, the remaining outbreak statistics (SD, range, share below 20, mean of 20+ runs, majority-treated time in 20+ runs), and all 12 regression slopes of Figures 3 and 4.
+- **Model/discrete choices informed by the published results or 2019 base model:** exponential per-person injection-act multiplier (matching the supplement's 150 IQR 60–300), 3.4% baseline monthly testing (inferred from the 46.7% ART-time statistic in small runs, read as more than half treated, and the 2019 base model), 41%/47% ART coverage cap, ≥10 diagnosis alert threshold, PWID-to-non-PWID sexual pairing, and ≥8 injection partners for agent zero.
+- **Held-out tests (not fitted directly):** the 7 structural measures of Table 2 (density, betweenness, distance, diameter, centralization, two-core, transitivity), connected components and agents with a tie, the remaining outbreak statistics (SD, range, share below 20, mean of 20+ runs, half-treated time in 20+ runs), and all 12 regression slopes of Figures 3 and 4.
 
-## What the published material cannot settle
+## What remains open
 
-- The authors' code and seeds are not public, so runs cannot match one by one; 115 of their 2,000 networks recur 2–4 times (seed reuse), which this reproduction does not copy.
-- Some alternatives fit equally well, within run-to-run noise, so the 2019/2020 code or the supplement decides: counting injection partners (not all partners) for the initial case, a two-month acute window, an exponential (not lognormal, σ≈1) act multiplier, and the minimum of one act.
-- The effective partner-target bins are fitted to Figures S4–S6, not read from the code; the published Figures S2–S3 show the intended inputs.
-- The paper's stated 1.7% testing and the supplement's mean of 176 conflict with its own results; the reproduction follows the results.
-- Unfiltered networks carry about 3 more ties than the authors' (994.3 against 991.3) and the filter counts all ties, so 53% pass it against their 58%; the filtered ties match. The authors' injection curves dip at degrees 24–25, which uniform draws within the 16–25 bin cannot produce.
+- The authors' code: a branch of TITAN v1.2.0–v1.2.2, run under PyPy. In public v1.2.2 their parameters give outbreaks about 10% larger than theirs; 6% fewer injection acts close the gap at month 60 but not in months 6–12, so only the branch can settle the rest.
+- Runs cannot match one by one, even with the authors' seeds: transmission draws follow the order in which the branch created the ties, which the edgelists do not record. The same network and initial infection with another run seed give a rank correlation of only 0.07 between outcomes, so little is lost. This reproduction does not copy the 115 recurring networks either.
+- This reproduction's epidemic rules differ from the authors' (table above) yet match the published outcome distribution: its testing, ART, injection and sex values compensate for each other. Its own TITAN 3.3.2 model has not been refitted with the authors' rules; the check above uses v1.2.2 instead.
+- The paper's stated 1.7% testing is neither the parameter file's 2.02% nor this reproduction's 3.4%; the supplement's mean of 176 (an earlier calibration stage) conflicts with Figure S7.
+- Unfiltered networks carry about 3 more ties than the authors' (994.3 against 991.3) and the filter counts all ties, so 52.8% pass it against their 55.6%; the filtered ties match. The authors' injection curves dip at degrees 24–25, which uniform draws within the 16–25 bin cannot produce.

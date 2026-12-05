@@ -21,7 +21,9 @@ The paper and supplement leave several rules open, and some stated values disagr
 2. **Partner targets.** Those curves cannot come from the targets drawn in Figures S2–S3: they contain 11.2 agents per network with four sexual-injection partners, against at most 2.2 targets of four or more, and only 0.4 agents with three or four sexual partners against 3.9 targets. Effective sexual-injection bins, a sexual 3–4 bin of 0.0011, sexual ties between a PWID and a non-PWID only, and no redraw of all-zero targets reproduce all three curve sets, the components (4.1 ± 2.3, range 1–16) and the agents with a tie (421 ± 6.6).
 3. **The initial infection.** In Figure 4a its degree is an integer from 8 to 55 in every run, so it was not a random PWID: TITAN's agent-zero feature with at least 8 injection partners. Figure 4c's "geodesic distance" takes only the values 4–7: it is the eccentricity, as in the authors' script.
 4. **Injection frequency varies between people.** With every initial case holding 8+ partners, 19% of runs still end with 7 or fewer cases, also when the initial case has 30–55 partners. A per-person multiplier on injection acts does this: exponential with median 1, whose quartiles (0.41, 1, 2) are those of the supplement's injection frequency, 150 per month with interquartile range 60–300.
-5. **Testing and treatment.** Section 3.2: in runs under 20 cases, most infected people were on treatment 46.7% of the time, but only 2.9% in larger runs. The first needs at least 2.3% testing per month even if every small run had a single case, so the stated 1.7% cannot produce it; the 2019 base model used 3.4%. The second needs treatment capped below half of the diagnosed: TITAN's coverage cap at the base model's 41% (men) and 47% (women), defined there as the proportion of diagnosed people on ART."""
+5. **Testing and treatment.** Section 3.2: in runs under 20 cases, most infected people were on treatment 46.7% of the time, but only 2.9% in larger runs. Read as more than half treated, the first needs at least 2.3% testing per month even if every small run had a single case, so the stated 1.7% cannot produce it; the 2019 base model used 3.4%. The second needs treatment capped below half of the diagnosed: TITAN's coverage cap at the base model's 41% (men) and 47% (women), defined there as the proportion of diagnosed people on ART.
+
+The authors' files, released in December 2026, settle part of this (see `README.md` and `authors_model/`). Their script counts months with at least half of the infected on ART (ART / HIV ≥ 0.5, months 0–60), which is the definition compared below; with it the 3.4% testing gives too many such months in small runs. Their parameter file tests 2.0% a month, caps ART at 70% of the diagnosed and traces partners from the 11th diagnosis. Swapping the halves shows the networks are interchangeable: under the authors' rules (TITAN v1.2.2, injection act scale refitted on their unpublished runs) this reproduction's networks give the authors' outbreak sizes and 50.6% of small-run months half treated against 46.7%; in this model the authors' networks give the same outbreaks as its own. The outbreak sizes do not fix the epidemic rules; the ART share in small runs favors the authors'."""
 
 MD_ASSUMPTIONS = """## Model
 | | Rule | Source |
@@ -29,7 +31,7 @@ MD_ASSUMPTIONS = """## Model
 | Population | 440 agents, 57.7% male, 84.7% PWID in both sexes, no HIV | Supplement |
 | Targets | Injection: observed counts behind Figure S1 (top bin 26–54). Sexual: Figure S2 with the 3–4 bin at 0.0011. Sexual-injection: effective bins fitted to Figure S6. Non-PWID: one sexual partner. All-zero PWID stay isolated. | Supplement; Figures S4–S6 |
 | Partnering | Highest target first, one tie type at a time (injection, sexual-injection, sexual), partners below their own target, one tie per pair. A PWID's sexual partner is a non-PWID. | Supplement; Figures S4–S6 |
-| Selection | Consecutive network seeds; keep 378–462 agents with a tie and 821–1,003 ties; first 1,000 kept | Section 2.2, 3.1; Figures S4–S6 |
+| Selection | Consecutive network seeds; keep 379–461 agents with a tie and 821–1,003 ties; first 1,000 kept | Section 2.2, 3.1; Figures S4–S6; the authors' script |
 | Initial case | Random agent with 8+ partners in ties allowing injection, infected at month 1 | Figure 4a; TITAN agent zero |
 | Injection | max(1, Poisson(*m* × *a*)) acts per partnership per month, *a* the infected partner's exponential multiplier (median 1); 34% shared; *m* calibrated to Figure S7 | Section 2.2.5; supplement; Figure S7 |
 | Sex | Poisson(13) condomless acts per partnership per month | Section 2.2.5 |
@@ -146,6 +148,14 @@ print("Initial-infection degree range:", runs.ii_degree.min(), "-", runs.ii_degr
       "| eccentricity values:", sorted(runs.ii_eccentricity.unique()))"""
 
 
+def code_authors():
+    return """if (RESULTS / "comparison" / "authors_slopes.csv").exists():
+    for name in ("authors_outbreak", "authors_slopes", "authors_distributions"):
+        display(pd.read_csv(RESULTS / "comparison" / f"{name}.csv").round(4))
+else:
+    print("data/authors_runs.csv not found: see data/extract_authors.py")"""
+
+
 def code_verdicts():
     return """summary = pd.concat([
     comparison["outbreak"].assign(group="Outbreak")[["group", "statistic", "verdict"]].rename(columns={"statistic": "item"}),
@@ -165,6 +175,8 @@ MD_FIG4 = """## Figure 4 · The initial infection
 Degree is the integer number of partners (8–55 in the paper); geodesic distance is the eccentricity (4–7 in the paper), as in the authors' analysis script."""
 MD_VERDICTS = """## Verdicts
 Counts by verdict under the rules in `compare.py`."""
+MD_AUTHORS = """## Against the authors' runs
+The authors' per-run data (`data/authors_runs.csv`, released December 2026) compare the runs with their 1,000 published runs rather than printed summaries: the outbreak statistics unrounded (*z* with the bootstrap standard errors of both), the exact Figure 3–4 slopes, and the distribution of every network measure (two-sample KS)."""
 
 
 def build():
@@ -190,6 +202,8 @@ def build():
         nbf.v4.new_code_cell(code_fig4()),
         nbf.v4.new_markdown_cell(MD_VERDICTS),
         nbf.v4.new_code_cell(code_verdicts()),
+        nbf.v4.new_markdown_cell(MD_AUTHORS),
+        nbf.v4.new_code_cell(code_authors()),
     ]
     nb.cells = cells
     nbf.write(nb, HERE / "study.ipynb")

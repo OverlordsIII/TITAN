@@ -1,7 +1,7 @@
 """Five-year HIV outbreaks on the reconstructed networks, run in TITAN 3.3.2 (this repository).
 
 Runs consecutive network seeds, keeps networks that pass the authors' filter (agents with a tie
-378-462, ties 821-1003) until 1000 are kept, as the authors did with their 2000 runs, and simulates
+379-461, ties 821-1003) until 1000 are kept, as the authors did with their 2000 runs, and simulates
 60 months on each. One value, the median injection acts per partnership per month, is calibrated
 to the published Figure S7 histogram on separate seeds. Writes output/calibration.csv and
 output/runs.csv.
@@ -29,11 +29,12 @@ TRANSMISSION, TESTING, TREATMENT  TITAN of 2019-2020 (the base model the paper c
   - Per-act transmission by ART level (2019 code): injection 0.007, sex 0.001 off ART; x0.47 once
     the source is diagnosed.
   - Testing 3.4% per month, 7.3% in months that start with ten or more diagnosed. The paper states
-    1.7%, but its 46.7% (share of time with most infected treated, runs under 20 cases) needs at least
+    1.7%, but its 46.7% (share of months with at least half of the infected on ART, runs under
+    20 cases) needs at least
     2.3% even if every such run had one case; 3.4% is the 2019 base model's HIVTEST.
   - ART: TITAN's coverage cap, men 41% and women 47% of the diagnosed (the 2019 values, defined
     there as the proportion of diagnosed enrolled on ART); 40.5% adherent (level 5), others level
-    1-4. This gives the published 2.9% of time with most infected treated in runs of 20+ cases.
+    1-4. This gives the published 2.9% of months with at least half treated in runs of 20+ cases.
   - Syringe services, partner tracing, PrEP, incarceration and vaccines are off.
 
 TITAN's own code is not edited: HIV.get_transmission_probability, HAART.initiate and
@@ -432,7 +433,7 @@ def simulate(job):
         row.update(network_metrics(graph, components))
 
     assert len(HIV.agents) == 0
-    alert_month = treated_major = diagnosed_major = 0
+    alert_month = treated_half = treated_major = diagnosed_major = 0
     curve = []
     with TemporaryDirectory() as directory:
         while model.time < MONTHS:
@@ -446,7 +447,11 @@ def simulate(job):
             model.reset_trackers()
             infected = len(HIV.agents)
             curve.append(infected)
-            treated_major += sum(a.haart.active for a in HIV.agents) > infected / 2
+            treated = sum(a.haart.active for a in HIV.agents)
+            treated_half += (
+                treated >= infected / 2
+            )  # the authors' definition (script 6)
+            treated_major += treated > infected / 2
             diagnosed_major += sum(a.hiv.dx for a in HIV.agents) > infected / 2
     ii = model.agent_zero.id
     assert ii in main and people[ii][2]
@@ -456,6 +461,7 @@ def simulate(job):
         months=model.time,
         cases_including_initial=len(HIV.agents),
         ii_id=ii,
+        half_treated_months=treated_half,
         majority_treated_months=treated_major,
         majority_diagnosed_months=diagnosed_major,
     )
@@ -579,7 +585,7 @@ def main():
         CALIBRATION_SEED, args.calibration_runs, args.closure, order
     )
     seeds, pass_rate = accepted_seeds(EVALUATION_SEED, args.runs, args.closure, order)
-    print(f"Filter pass rate {pass_rate:.3f} (authors 1163/2000 = 0.582)", flush=True)
+    print(f"Filter pass rate {pass_rate:.3f} (authors 1112/2000 = 0.556)", flush=True)
     context = multiprocessing.get_context("spawn")
     with ProcessPoolExecutor(
         args.workers, mp_context=context, initializer=_quiet

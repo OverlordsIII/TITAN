@@ -48,10 +48,8 @@ PWID_ONLY = {"Sex": False, "Inj": True, "SexInj": True}
 POPULATION = 440
 P_MALE, P_PWID = 0.577, 0.847
 NON_PWID_TARGETS = {"Sex": 1, "Inj": 0, "SexInj": 0}
-PEOPLE_RANGE, TIES_RANGE = (378, 462), (
-    821,
-    1003,
-)  # 420 +/- 10%; ties as reported in Results
+# the authors' filter (their script 3): 379-461 agents with a tie, 821-1003 ties in the whole network
+PEOPLE_RANGE, TIES_RANGE = (379, 461), (821, 1003)
 
 
 def load_steps(path=STEPS_PATH, column="effective"):

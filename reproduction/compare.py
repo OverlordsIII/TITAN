@@ -20,6 +20,17 @@ Verdict rules:
                         |z| < 1.96, partial if < 3. The direction stated in Section 3.2 is also checked.
   Figures S4-S6         the authors' 2000 unfiltered networks against 2000 unfiltered networks built
                         with network.py: mean count of main-component members at each typed degree.
+
+Against the authors' own runs (data/authors_runs.csv, from their December 2026 release; skipped if
+absent), written to output/comparison/authors_*.csv:
+  authors_outbreak      the outbreak statistics of the authors' 1000 published runs, unrounded:
+                        z = difference / sqrt(se_authors^2 + se_runs^2), both bootstrap SEs.
+  authors_slopes        the authors' exact OLS line of every Figure 3/4 panel:
+                        z = difference / sqrt(se_authors^2 + se_runs^2). Reproduced if |z| < 1.96,
+                        partial if < 3.
+  authors_distributions every network measure and the outcome: mean difference in the authors' SDs
+                        and the two-sample KS test. Reproduced if KS p >= 0.05, partial if the means
+                        are within 0.2 SD.
 """
 import argparse
 from pathlib import Path
@@ -30,6 +41,7 @@ from scipy import stats
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE / "data"
+AUTHORS = DATA / "authors_runs.csv"  # data/extract_authors.py
 
 OUTBREAK = [  # statistic, published value, kind (Results section 3.2 and Figure S7)
     ("median", 156.0, "relative"),
@@ -38,8 +50,8 @@ OUTBREAK = [  # statistic, published value, kind (Results section 3.2 and Figure
     ("maximum", 273.0, "relative"),
     ("below_20_share", 0.231, "points"),
     ("mean_of_runs_20_plus", 165.0, "relative"),
-    ("majority_treated_time_below_20", 0.467, "points"),
-    ("majority_treated_time_20_plus", 0.029, "points"),
+    ("half_treated_time_below_20", 0.467, "points"),
+    ("half_treated_time_20_plus", 0.029, "points"),
 ]
 SIZE = [("people", 421.0, 6.6), ("ties", 950.0, 38.5)]  # Results 3.1
 STATED_SIGN = {
@@ -56,7 +68,8 @@ STATED_SIGN = {
 def outbreak_values(runs):
     cases = runs["cases_including_initial"].to_numpy(float)
     big = cases >= 20
-    treated = runs["majority_treated_months"].to_numpy(float) / runs["months"].to_numpy(
+    # share of months with ART / HIV >= 0.5, the authors' definition (their script 6)
+    treated = runs["half_treated_months"].to_numpy(float) / runs["months"].to_numpy(
         float
     )
     return dict(
@@ -66,8 +79,8 @@ def outbreak_values(runs):
         maximum=cases.max(),
         below_20_share=(~big).mean(),
         mean_of_runs_20_plus=cases[big].mean(),
-        majority_treated_time_below_20=treated[~big].mean(),
-        majority_treated_time_20_plus=treated[big].mean(),
+        half_treated_time_below_20=treated[~big].mean(),
+        half_treated_time_20_plus=treated[big].mean(),
     )
 
 
@@ -223,6 +236,93 @@ def regressions(runs):
     return rows
 
 
+def _z_verdict(z):
+    return (
+        "reproduced" if abs(z) < 1.96 else "partial" if abs(z) < 3 else "not reproduced"
+    )
+
+
+def against_authors(runs, boot=2000, seed=0):
+    """The runs against the authors' 1000 published runs, measure by measure (see the docstring)."""
+    ref = pd.read_csv(AUTHORS).query("published == 1").assign(months=61)  # t = 0-60
+    rng = np.random.default_rng(seed)
+
+    def bootstrap(frame):
+        values = outbreak_values(frame)
+        samples = [
+            outbreak_values(frame.iloc[rng.integers(len(frame), size=len(frame))])
+            for _ in range(boot)
+        ]
+        return values, {k: np.std([s[k] for s in samples], ddof=1) for k in values}
+
+    (a, a_se), (r, r_se) = bootstrap(ref), bootstrap(runs)
+    outbreak_rows = []
+    for name, _, _ in OUTBREAK:
+        se = np.hypot(a_se[name], r_se[name])
+        z = (r[name] - a[name]) / se if se > 0 else np.nan
+        outbreak_rows.append(
+            dict(
+                statistic=name,
+                authors=a[name],
+                simulated=r[name],
+                authors_se=a_se[name],
+                simulated_se=r_se[name],
+                z=z,
+                verdict="" if np.isnan(z) else _z_verdict(z),
+            )
+        )
+
+    y_a = ref["cases_including_initial"].to_numpy(float)
+    y_r = runs["cases_including_initial"].to_numpy(float)
+    slope_rows = []
+    for _, line in pd.read_csv(DATA / "figure3_4_lines.csv").iterrows():
+        panel = line["panel"]
+        fa = stats.linregress(ref[panel].to_numpy(float), y_a)
+        fr = stats.linregress(runs[panel].to_numpy(float), y_r)
+        z = (fr.slope - fa.slope) / np.hypot(fa.stderr, fr.stderr)
+        slope_rows.append(
+            dict(
+                figure=line["figure"],
+                panel=panel,
+                authors_slope=fa.slope,
+                authors_se=fa.stderr,
+                digitized_slope=line["slope"],
+                slope=fr.slope,
+                se=fr.stderr,
+                z=z,
+                authors_intercept=fa.intercept,
+                intercept=fr.intercept,
+                verdict=_z_verdict(z),
+            )
+        )
+
+    published = pd.read_csv(DATA / "table2.csv")["metric"].tolist()
+    measures = [n for n, _, _ in SIZE] + published
+    measures += ["ii_degree", "ii_betweenness", "ii_eccentricity"]
+    distribution_rows = []
+    for name in measures + ["cases_including_initial"]:
+        x_a, x_r = ref[name].to_numpy(float), runs[name].to_numpy(float)
+        difference = (x_r.mean() - x_a.mean()) / x_a.std(ddof=1)
+        ks = stats.ks_2samp(x_a, x_r).pvalue
+        distribution_rows.append(
+            dict(
+                metric=name,
+                authors_mean=x_a.mean(),
+                authors_sd=x_a.std(ddof=1),
+                simulated_mean=x_r.mean(),
+                simulated_sd=x_r.std(ddof=1),
+                difference_in_sd=difference,
+                ks_p=ks,
+                verdict="reproduced"
+                if ks >= 0.05
+                else "partial"
+                if abs(difference) <= 0.2
+                else "not reproduced",
+            )
+        )
+    return outbreak_rows, slope_rows, distribution_rows
+
+
 def degree_curves(n=2000, start=1):
     """Main-component typed degree counts of n unfiltered networks from network.py (seeds start..)."""
     import networkx as nx
@@ -314,6 +414,9 @@ def main():
     }
     if args.curves:
         tables["figures_s4_s6"] = figures_s4_s6(args.curves)
+    if AUTHORS.exists():
+        names = ["authors_outbreak", "authors_slopes", "authors_distributions"]
+        tables.update(zip(names, against_authors(runs)))
     histogram.to_csv(args.out / "figure_s7.csv", index=False)
     for name, rows in tables.items():
         frame = pd.DataFrame(rows)
