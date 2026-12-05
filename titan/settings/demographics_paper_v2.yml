@@ -1,0 +1,203 @@
+# Approximate migration: partner distributions fitted to legacy bins (upper bound exclusive).
+# 0.05 incarceration probability is a project scenario assumption, not author data.
+demographics:
+  white:
+    ppl: 1.0
+    age:
+      1:
+        prob: 0.221
+        min: 18
+        max: 29
+      2:
+        prob: 0.213
+        min: 30
+        max: 39
+      3:
+        prob: 0.234
+        min: 40
+        max: 49
+      4:
+        prob: 0.332
+        min: 50
+        max: 64
+    sex_type:
+      HM:
+        ppl: 0.577
+        sex_role:
+          init:
+            insertive: 1.0
+            receptive: 0.0
+            versatile: 0.0
+        incar:
+          init: 0.0
+          prob: 0.05
+        injection:
+          num_acts: 75.0
+          unsafe_prob: 0.17
+        safe_sex:
+          Sex:
+            prob: 0.1
+          SexInj:
+            prob: 0.1
+          Inj:
+            prob: 0.1
+        drug_type:
+          Inj:
+            ppl: 0.847
+            hiv:
+              init: 0.0
+              dx:
+                init: 0.0
+                prob: 0.0202
+            haart:
+              init: 0.0
+              cap: 0.7
+              adherence:
+                init: 0.4
+                prob: 0.4
+              discontinue: 0.0
+            num_partners:
+              Sex:
+                dist_type: poisson
+                vars:
+                  1:
+                    value: 0.2675
+                    value_type: float
+              SexInj:
+                dist_type: poisson
+                vars:
+                  1:
+                    value: 1.0169
+                    value_type: float
+              Inj:
+                dist_type: gamma
+                vars:
+                  1:
+                    value: 0.41535
+                    value_type: float
+                  2:
+                    value: 9.9903
+                    value_type: float
+          None:
+            ppl: 0.153
+            hiv:
+              init: 0.0
+              dx:
+                init: 0.0
+                prob: 0.0202
+            haart:
+              init: 0.0
+              cap: 0.7
+              adherence:
+                init: 0.4
+                prob: 0.4
+              discontinue: 0.0
+            num_partners:
+              Sex:
+                dist_type: set_value
+                vars:
+                  1:
+                    value: 1
+                    value_type: int
+              SexInj:
+                dist_type: set_value
+                vars:
+                  1:
+                    value: 0
+                    value_type: int
+              Inj:
+                dist_type: set_value
+                vars:
+                  1:
+                    value: 0
+                    value_type: int
+      HF:
+        ppl: 0.423
+        sex_role:
+          init:
+            insertive: 0.0
+            receptive: 1.0
+            versatile: 0.0
+        incar:
+          init: 0.0
+          prob: 0.05
+        injection:
+          num_acts: 5.0
+          unsafe_prob: 0.321
+        safe_sex:
+          Sex:
+            prob: 0.2
+          SexInj:
+            prob: 0.2
+          Inj:
+            prob: 0.2
+        drug_type:
+          Inj:
+            ppl: 0.847
+            hiv:
+              init: 0.0
+              dx:
+                init: 0.0
+                prob: 0.02
+            haart:
+              init: 0.0
+              cap: 0.7
+              adherence:
+                init: 0.4
+                prob: 0.4
+              discontinue: 0.0
+            num_partners:
+              Sex:
+                dist_type: poisson
+                vars:
+                  1:
+                    value: 0.2675
+                    value_type: float
+              SexInj:
+                dist_type: poisson
+                vars:
+                  1:
+                    value: 1.0169
+                    value_type: float
+              Inj:
+                dist_type: gamma
+                vars:
+                  1:
+                    value: 0.41535
+                    value_type: float
+                  2:
+                    value: 9.9903
+                    value_type: float
+          None:
+            ppl: 0.153
+            hiv:
+              init: 0.0
+              dx:
+                init: 0.0
+                prob: 0.02
+            haart:
+              init: 0.0
+              cap: 0.7
+              adherence:
+                init: 0.4
+                prob: 0.4
+              discontinue: 0.0
+            num_partners:
+              Sex:
+                dist_type: set_value
+                vars:
+                  1:
+                    value: 1
+                    value_type: int
+              SexInj:
+                dist_type: set_value
+                vars:
+                  1:
+                    value: 0
+                    value_type: int
+              Inj:
+                dist_type: set_value
+                vars:
+                  1:
+                    value: 0
+                    value_type: int
