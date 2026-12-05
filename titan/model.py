@@ -270,10 +270,10 @@ class TITAN:
         for feature in self.features:
             feature.update_pop(self)
 
-                for agent in self.pop.all_agents:
+        for agent in self.pop.all_agents:
             self.update_agent(agent)
 
-        self.update_incarceration_edges()
+        self.pop.sync_incarceration_edges()
 
     def update_incarceration_edges(self):
         # Remove relationships during incarceration
