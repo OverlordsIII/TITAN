@@ -1,0 +1,199 @@
+# Approximate migration of author configuration; not exact historical reproduction.
+# Incarceration enabled for both arms; remove_edges toggled in notebook.
+# Legacy diagnosis-triggered tracing and graded ART scaling not directly supported.
+outputs:
+  reports:
+  - basicReport
+model:
+  num_pop: 440
+  time:
+    num_steps: 60
+    steps_per_year: 12
+    burn_steps: 1
+  network:
+    enable: true
+    type: scale_free
+features:
+  haart: true
+  exit_enter: false
+  syringe_services: false
+  agent_zero: true
+  partner_tracing: true
+  timeline_scaling: false
+  assort_mix: true
+  static_network: true
+  incar: true
+agent_zero:
+  interaction_type: injection
+  num_partners: 8
+  start_time: 0
+  fallback: false
+calibration:
+  injection:
+    act: 0.21
+  sex:
+    act: 1.0
+    partner: 1.0
+  acquisition: 1.0
+  test_frequency: 1.0
+  mortality: 1.0
+  incarceration: 1.0
+  partnership:
+    buffer: 1.0
+    break_point: 3
+  haart:
+    transmission: 1.0
+    coverage: 1.0
+  network:
+    trim:
+      prob: 0.1
+hiv:
+  dx:
+    risk_reduction:
+      sex: 0.7
+      injection: 0
+  acute:
+    infectivity: 4.3
+    duration: 2
+  aids:
+    prob: 0.0029
+  max_init_time: 42
+  start_time: 0
+haart:
+  use_cap: true
+  healthcare:
+    enabled: false
+classes:
+  races:
+    white:
+      hispanic: false
+  sex_types:
+    HM:
+      gender: M
+      cis_trans: cis
+      sleeps_with:
+      - HF
+    HF:
+      gender: F
+      cis_trans: cis
+      sleeps_with:
+      - HM
+  bond_types:
+    Sex:
+      acts_allowed:
+      - sex
+    SexInj:
+      acts_allowed:
+      - sex
+      - injection
+    Inj:
+      acts_allowed:
+      - injection
+  drug_types:
+  - Inj
+  - None
+partner_tracing:
+  dx_prob: 0.947
+  prob: 0.08
+  bond_type:
+  - Sex
+  - Inj
+  - SexInj
+  start_time: 2
+  stop_time: 60
+  trace_duration: 1
+partnership:
+  sex:
+    frequency:
+      Sex:
+        type: distribution
+        distribution:
+          dist_type: poisson
+          vars:
+            1:
+              value: 13.0
+              value_type: float
+      SexInj:
+        type: distribution
+        distribution:
+          dist_type: poisson
+          vars:
+            1:
+              value: 13.0
+              value_type: float
+    acquisition:
+      HM:
+        versatile: 0.00745
+        insertive: 0.0004
+        receptive: 0.0138
+      HF:
+        versatile: 0.00745
+        insertive: 0.0011
+        receptive: 0.0011
+    haart_scaling:
+      HM:
+        non_adherent: 0.83
+        adherent: 0.06
+      HF:
+        non_adherent: 0.83
+        adherent: 0.06
+  injection:
+    transmission:
+      base: 0.006
+      haart_scaling:
+        non_adherent: 1.0
+        adherent: 0.03
+  duration:
+    Sex:
+      white:
+        type: distribution
+        distribution:
+          dist_type: set_value
+          vars:
+            1:
+              value: 12100
+              value_type: int
+          mean: 12100.0
+    SexInj:
+      white:
+        type: distribution
+        distribution:
+          dist_type: set_value
+          vars:
+            1:
+              value: 121
+              value_type: int
+          mean: 121.0
+    Inj:
+      white:
+        type: distribution
+        distribution:
+          dist_type: gamma
+          vars:
+            1:
+              value: 5.37
+              value_type: float
+            2:
+              value: 23.28
+              value_type: float
+          mean: 125.0
+  network:
+    same_component:
+      prob: 0
+assort_mix:
+  nsex_pwid:
+    attribute: drug_type
+    agent_value: Inj
+    bond_types:
+    - Sex
+    partner_values:
+      None: 1.0
+incar:
+  hiv:
+    dx: 0.69
+    multiplier: 5.0
+  haart:
+    prob: 0.51
+    adherence: 0.21
+    discontinue: 0.12
+  remove_edges: false
