@@ -18,7 +18,7 @@ demographics:
         prob: .332
         min: 50
         max: 64
-        sex_type:
+    sex_type:
       HM:
         ppl: 0.495
         incar:
