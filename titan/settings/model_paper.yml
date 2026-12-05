@@ -2,22 +2,23 @@ outputs:
   reports:
     - basicReport
 model:
-  num_pop: 14573
+  num_pop: 420
   time:
     num_steps: 60
-    burn_steps: 48
+    burn_steps: 0
   network:
     enable: true
     type: scale_free
 
 features:
   haart: true
-  exit_enter: true
-  syringe_services: true
+  exit_enter: false
+  syringe_services: false
   agent_zero: true
-  partner_tracing: true
-  timeline_scaling: true
-  assort_mix: true
+  partner_tracing: false
+  timeline_scaling: false
+  assort_mix: false
+  static_network: true
 
 syringe_services:
   timeline:
@@ -143,7 +144,7 @@ partnership:
           vars:
             1:
               value_type: float
-              value: 6.0
+              value: 13.0
       Sex:
         type: distribution
         distribution:
@@ -151,7 +152,7 @@ partnership:
           vars:
             1:
               value_type: float
-              value: 6.0
+              value: 13.0
     haart_scaling:
       HM:
         non_adherent: 0.83
