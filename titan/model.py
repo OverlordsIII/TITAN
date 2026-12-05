@@ -38,6 +38,7 @@ class TITAN:
         self.id = nanoid.generate(size=8)
 
         self.params = params
+        self.saved_edges = set()
         # pre-fetch commonly used param sub-sets for performance
         self.calibration = params.calibration
 
@@ -89,6 +90,8 @@ class TITAN:
             if val.exit_type != "none"
         }
 
+        self.update_incarceration_edges()
+        
         logging.info("\n=== Initialization Protocol Finished ===")
 
     def print_stats(self, stat: Dict[str, Dict[str, int]], outdir: str):
@@ -267,8 +270,28 @@ class TITAN:
         for feature in self.features:
             feature.update_pop(self)
 
-        for agent in self.pop.all_agents:
+                for agent in self.pop.all_agents:
             self.update_agent(agent)
+
+        self.update_incarceration_edges()
+
+    def update_incarceration_edges(self):
+        # Remove relationships during incarceration
+        for rel in list(self.pop.relationships):
+            if rel.agent1.incar.active or rel.agent2.incar.active:
+                self.saved_edges.add(rel)
+                rel.unbond()
+                self.pop.remove_relationship(rel)
+
+        # Restore relationships after release
+        for rel in list(self.saved_edges):
+            a = rel.agent1
+            b = rel.agent2
+
+            if not a.incar.active and not b.incar.active:
+                rel.bond()
+                self.pop.add_relationship(rel)
+                self.saved_edges.remove(rel)
 
     def update_agent(self, agent):
         """
