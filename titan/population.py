@@ -45,6 +45,8 @@ class Population:
         # Init RNG for population creation to pop_seed
         self.pop_random = random.Random(self.pop_seed)
         self.np_random = np.random.default_rng(self.pop_seed)
+        # New attributes must not change the original network's random draws.
+        self.healthcare_random = random.Random(self.pop_seed + 1000)
 
         self.enable_graph = params.model.network.enable
         self.components: List = []
@@ -96,6 +98,10 @@ class Population:
             self.sex_partners[sex_type] = set()
 
         self.relationships: Set["ag.Relationship"] = set()
+        self.suspended_relationships: Set["ag.Relationship"] = set()
+        self.suspended_partner_counts: Dict[Tuple["ag.Agent", str], int] = {}
+        self._initializing_network = True
+        self._incar_network_dirty = False
 
         # find average partnership durations
         self.mean_rel_duration: Dict[str, Dict] = partnering.get_mean_rel_duration(
@@ -125,6 +131,13 @@ class Population:
         # initialize relationships
         logging.info("  Creating Relationships")
         self.update_partner_assignments(0)
+        self._initializing_network = False
+        if self.incarceration_edges_enabled():
+            # Construct pre-existing contacts before suspending initially jailed agents.
+            for agent in self.all_agents:
+                if agent.incar.active:
+                    self.suspend_relationships(agent)
+            self.sync_incarceration_edges()
 
     def create_agent(
         self,
@@ -176,6 +189,12 @@ class Population:
             age = self.get_age(loc, race)
 
         agent = ag.Agent(sex_type, age, race, drug_type, loc)
+        healthcare = loc.params.haart.healthcare
+        if healthcare.enabled:
+            agent.hospital_distance = self.healthcare_random.uniform(
+                0.0, healthcare.max_distance
+            )
+            agent.ses = self.healthcare_random.uniform(0.0, 1.0)
 
         sex_role = utils.safe_random_choice(
             loc.role_weights[race][sex_type]["values"],
@@ -219,6 +238,9 @@ class Population:
             agent_feature = getattr(agent, feature.name)
             agent_feature.init_agent(self, time)
 
+        if self.incarceration_edges_enabled() and agent.incar.active:
+            self.update_partnerability(agent)
+
         return agent
 
     def add_agent(self, agent: "ag.Agent"):
@@ -253,6 +275,68 @@ class Population:
         if self.enable_graph:
             self.graph.add_edge(rel.agent1, rel.agent2, type=rel.bond_type)
 
+    def incarceration_edges_enabled(self) -> bool:
+        return self.params.features.incar and self.params.incar.remove_edges
+
+    def can_seek_partners(self, agent: "ag.Agent") -> bool:
+        return not (
+            self.incarceration_edges_enabled()
+            and not self._initializing_network
+            and agent.incar.active
+        )
+
+    def partner_slots_used(self, agent: "ag.Agent", bond_type: str) -> int:
+        # Reserve suspended contacts so they are not replaced while someone is jailed.
+        return len(agent.partners[bond_type]) + self.suspended_partner_counts.get(
+            (agent, bond_type), 0
+        )
+
+    def suspend_relationships(self, agent: "ag.Agent"):
+        """Archive a person's contacts and remove all their active edges."""
+        for rel in list(agent.relationships):
+            self.suspended_relationships.add(rel)
+            for endpoint in (rel.agent1, rel.agent2):
+                key = (endpoint, rel.bond_type)
+                self.suspended_partner_counts[key] = (
+                    self.suspended_partner_counts.get(key, 0) + 1
+                )
+            rel.unbond()  # individual relationships and partner lists
+            self.remove_relationship(rel)  # population relationships and graph
+            self._incar_network_dirty = True
+        self.update_partnerability(agent)
+
+    def _forget_suspended_relationship(self, rel: "ag.Relationship"):
+        self.suspended_relationships.remove(rel)
+        for endpoint in (rel.agent1, rel.agent2):
+            key = (endpoint, rel.bond_type)
+            remaining = self.suspended_partner_counts[key] - 1
+            if remaining:
+                self.suspended_partner_counts[key] = remaining
+            else:
+                del self.suspended_partner_counts[key]
+            if endpoint in self.all_agents:
+                self.update_partnerability(endpoint)
+
+    def sync_incarceration_edges(self):
+        """Restore contacts once both people are free, then update network components."""
+        if not self.incarceration_edges_enabled():
+            return
+        for rel in list(self.suspended_relationships):
+            a, b = rel.agent1, rel.agent2
+            if a not in self.all_agents or b not in self.all_agents:
+                self._forget_suspended_relationship(rel)
+                continue
+            if a.incar.active or b.incar.active:
+                continue
+            if b not in a.get_partners():
+                rel.bond()
+                self.add_relationship(rel)
+                self._incar_network_dirty = True
+            self._forget_suspended_relationship(rel)
+        if self.enable_graph and self._incar_network_dirty:
+            self.update_agent_components()
+            self._incar_network_dirty = False
+
     def remove_agent(self, agent: "ag.Agent"):
         """
         Remove an agent from the population.
@@ -263,6 +347,11 @@ class Population:
         for rel in copy(agent.relationships):
             rel.progress(force=True)
             self.remove_relationship(rel)
+
+        # Death or permanent exit must also remove archived contacts.
+        for rel in list(self.suspended_relationships):
+            if agent in (rel.agent1, rel.agent2):
+                self._forget_suspended_relationship(rel)
 
         self.all_agents.remove_agent(agent)
 
@@ -282,6 +371,7 @@ class Population:
 
         if self.enable_graph:
             self.graph.remove_node(agent)
+            self._incar_network_dirty = True
 
         for bond in self.partnerable_agents.values():
             if agent in bond:
@@ -336,6 +426,8 @@ class Population:
         returns:
             True if no match was found for agent (used for retries)
         """
+        if not self.can_seek_partners(agent):
+            return True
         partnerable_agents = self.partnerable_agents[bond_type]
         if (
             self.pop_random.random()
@@ -372,11 +464,20 @@ class Population:
             )
             self.add_relationship(relationship)
             # can partner still partner?
-            if len(partner.partners[bond_type]) > (
+            if self.partner_slots_used(partner, bond_type) > (
                 partner.target_partners[bond_type]
                 * self.params.calibration.partnership.buffer
             ):
                 self.partnerable_agents[bond_type].remove(partner)
+            # Keep the eligible sets current without rescanning the whole population
+            # for every new relationship. Suspended contacts already occupy slots.
+            for endpoint in (agent, partner):
+                if (
+                    self.suspended_partner_counts.get((endpoint, bond_type), 0)
+                    and self.partner_slots_used(endpoint, bond_type)
+                    >= endpoint.target_partners[bond_type]
+                ):
+                    self.partnerable_agents[bond_type].discard(endpoint)
             no_match = False
         return no_match
 
@@ -403,21 +504,23 @@ class Population:
                 [
                     a
                     for a in self.all_agents
-                    if len(a.partners[bond]) < a.target_partners[bond]
+                    if self.can_seek_partners(a)
+                    and self.partner_slots_used(a, bond) < a.target_partners[bond]
                 ]
             )
             attempts = {a: 0 for a in eligible_agents}
 
             while eligible_agents:
                 agent = eligible_agents.popleft()
-                if len(agent.partners[bond]) < agent.target_partners[bond]:
+                if self.partner_slots_used(agent, bond) < agent.target_partners[bond]:
                     # no match
                     if self.update_agent_partners(agent, bond, network_components):
                         attempts[agent] += 1
 
                     # add agent back to eligible pool
                     if (
-                        len(agent.partners[bond]) < agent.target_partners[bond]
+                        self.partner_slots_used(agent, bond)
+                        < agent.target_partners[bond]
                         and attempts[agent]
                         < self.params.calibration.partnership.break_point
                     ):
@@ -443,13 +546,23 @@ class Population:
         """
         Update whether each agent in the population is currently able to form new relationships for each bond type
         """
+        if not self.can_seek_partners(a):
+            for agents in self.partnerable_agents.values():
+                agents.discard(a)
+            return
         for bond in self.params.classes.bond_types.keys():
+            if (
+                self.suspended_partner_counts.get((a, bond), 0)
+                and self.partner_slots_used(a, bond) >= a.target_partners[bond]
+            ):
+                self.partnerable_agents[bond].discard(a)
+                continue
             if a in self.partnerable_agents[bond]:
-                if len(a.partners[bond]) > (
+                if self.partner_slots_used(a, bond) > (
                     a.target_partners[bond] * self.params.calibration.partnership.buffer
                 ):
                     self.partnerable_agents[bond].remove(a)
-            elif len(a.partners[bond]) < (
+            elif self.partner_slots_used(a, bond) < (
                 a.target_partners[bond] * self.params.calibration.partnership.buffer
             ):
                 self.partnerable_agents[bond].add(a)
@@ -459,6 +572,9 @@ class Population:
         Update the component IDs associated with each agent based on the current state of the graph
         """
         if self.enable_graph:
+            if self.incarceration_edges_enabled():
+                for agent in self.all_agents:
+                    agent.component = "-1"
             self.components = utils.connected_components(self.graph)
             for id, component in enumerate(self.components):
                 for agent in component.nodes:
