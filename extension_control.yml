@@ -1,0 +1,47 @@
+# Same illustrative scenario as extension.yml, with BOTH new switches off.
+# Keep the incarceration feature on: the control still has prison status,
+# but it does not remove edges or add distance/SES treatment effects.
+# Use: python titan/run_titan.py -S scott -p extension_control.yml -n 1 -o control_test
+
+features:
+  haart: true
+  incar: true
+
+haart:
+  healthcare:
+    enabled: false
+    max_distance: 50.0
+    distance_scale: 20.0
+    minimum_ses_access: 0.25
+    dropout_increase: 0.05
+    adherence_loss_increase: 0.05
+
+incar:
+  remove_edges: false
+  hiv:
+    multiplier: 1.0
+    dx: 0.0
+  haart:
+    prob: 0.0
+    discontinue: 0.0
+
+demographics:
+  white:
+    sex_type:
+      HM:
+        incar: &example_incarceration
+          init: 0.0
+          prob: 0.02
+          duration:
+            init:
+              1:
+                prob: 1.0
+                min: 2
+                max: 4
+            prob:
+              1:
+                prob: 1.0
+                min: 2
+                max: 4
+      HF:
+        incar: *example_incarceration

@@ -1,0 +1,48 @@
+# Example extension assumptions, NOT estimates from the Scott County paper.
+# Use: python titan/run_titan.py -S scott -p extension.yml -n 1 -o extension_test
+# This keeps the Scott setting's population size and time horizon.
+
+features:
+  haart: true
+  incar: true
+
+haart:
+  healthcare:
+    enabled: true
+    max_distance: 50.0
+    distance_scale: 20.0
+    minimum_ses_access: 0.25
+    dropout_increase: 0.05
+    adherence_loss_increase: 0.05
+
+incar:
+  remove_edges: true
+  # Disable other prison effects in BOTH experiment and control so that
+  # this example compares edge removal and healthcare access.
+  hiv:
+    multiplier: 1.0
+    dx: 0.0
+  haart:
+    prob: 0.0
+    discontinue: 0.0
+
+demographics:
+  white:
+    sex_type:
+      HM:
+        incar: &example_incarceration
+          init: 0.0
+          prob: 0.02
+          duration:
+            init:
+              1:
+                prob: 1.0
+                min: 2
+                max: 4
+            prob:
+              1:
+                prob: 1.0
+                min: 2
+                max: 4
+      HF:
+        incar: *example_incarceration
