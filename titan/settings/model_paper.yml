@@ -19,6 +19,7 @@ features:
   timeline_scaling: false
   assort_mix: false
   static_network: true
+  incar: true
 
 syringe_services:
   timeline:
