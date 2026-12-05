@@ -90,21 +90,33 @@ class HAART(base_feature.BaseFeature):
 
             # Update agents on HAART
             else:
+                access = self.get_healthcare_access()
+                healthcare = self.agent.location.params.haart.healthcare
+                discontinue = haart_params.discontinue
+                lose_adherence = haart_params.adherence.discontinue
+                if healthcare.enabled:
+                    discontinue = min(
+                        1.0,
+                        discontinue + healthcare.dropout_increase * (1.0 - access),
+                    )
+                    lose_adherence = min(
+                        1.0,
+                        lose_adherence
+                        + healthcare.adherence_loss_increase * (1.0 - access),
+                    )
                 # Go off HAART
-                if model.run_random.random() < haart_params.discontinue:
+                if model.run_random.random() < discontinue:
                     self.active = False
                     self.adherent = False
                     self.remove_agent(self.agent)
                 # Become non-adherent
-                elif (
-                    self.adherent
-                    and model.run_random.random() < haart_params.adherence.discontinue
-                ):
+                elif self.adherent and model.run_random.random() < lose_adherence:
                     self.adherent = False
                 # Become adherent
                 elif (
                     not self.adherent
-                    and model.run_random.random() < haart_params.adherence.become
+                    and model.run_random.random()
+                    < haart_params.adherence.become * access
                 ):
                     self.adherent = True
 
@@ -174,6 +186,17 @@ class HAART(base_feature.BaseFeature):
 
     # =========== HELPER METHODS ============
 
+    def get_healthcare_access(self) -> float:
+        """Illustrative access score; coefficients require data or sensitivity analysis."""
+        params = self.agent.location.params.haart.healthcare
+        if not params.enabled:
+            return 1.0
+        distance = max(0.0, self.agent.hospital_distance)
+        ses = min(1.0, max(0.0, self.agent.ses))
+        distance_score = 1.0 / (1.0 + distance / params.distance_scale)
+        ses_score = params.minimum_ses_access + (1.0 - params.minimum_ses_access) * ses
+        return distance_score * ses_score
+
     def enroll(self, model: "model.TITAN", haart_params: ObjMap):
         """
         Determine whether to enroll an agent in HAART.
@@ -204,7 +227,11 @@ class HAART(base_feature.BaseFeature):
 
         # take value from dictionary for cap
         if num_haart_agents < (haart_params.cap * num_dx_agents):
-            self.initiate(model.run_random, haart_params, "prob")
+            if (
+                not self.agent.location.params.haart.healthcare.enabled
+                or model.run_random.random() < self.get_healthcare_access()
+            ):
+                self.initiate(model.run_random, haart_params, "prob")
 
     def enroll_prob(self, model: "model.TITAN", haart_params: ObjMap):
         """
@@ -215,7 +242,9 @@ class HAART(base_feature.BaseFeature):
             haart_params: the HAART demographic params for this agent
         """
         if self.ever and self.agent.location.params.haart.use_reinit:
-            if model.run_random.random() < haart_params.reinit.prob:
+            if model.run_random.random() < (
+                haart_params.reinit.prob * self.get_healthcare_access()
+            ):
                 self.initiate(model.run_random, haart_params, "prob")
         else:
             # Find enroll probability based on time since diagnosis
@@ -226,7 +255,7 @@ class HAART(base_feature.BaseFeature):
                     enroll_prob = i.prob * model.calibration.haart.coverage
                     break
 
-            if model.run_random.random() < (enroll_prob):
+            if model.run_random.random() < (enroll_prob * self.get_healthcare_access()):
                 self.initiate(model.run_random, haart_params, "prob")
 
     def initiate(self, rand_gen, haart_params: ObjMap, init_or_prob: str):
@@ -236,7 +265,11 @@ class HAART(base_feature.BaseFeature):
         args:
             model: the instance of TITAN currently being run
         """
-        self.adherent = rand_gen.random() < haart_params.adherence[init_or_prob]
+        adherence = haart_params.adherence[init_or_prob]
+        # Retain the original starting treatment states for a fair comparison.
+        if init_or_prob == "prob":
+            adherence *= self.get_healthcare_access()
+        self.adherent = rand_gen.random() < adherence
 
         # Add agent to HAART class set, update agent params
         self.active = True
