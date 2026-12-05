@@ -38,7 +38,7 @@ demographics:
           num_acts: 35
         drug_type:
           Inj: &inj_drug_type_vals
-            ppl: 0.0244
+            ppl: 0.70
             hiv:
               init: 0.0
               dx:
@@ -66,7 +66,7 @@ demographics:
                 dist_type: poisson
                 vars:
                   1:
-                    value: .958
+                    value: 1.1
                     value_type: float
               Inj:
                 dist_type: gamma
@@ -75,7 +75,7 @@ demographics:
                     value: 1.704
                     value_type: float
                   2:
-                    value: 2.755
+                    value: 2.0
                     value_type: float
               SexInj:
                 dist_type: poisson
@@ -84,7 +84,7 @@ demographics:
                     value: 0.784
                     value_type: float
           None: &base_drug_type_vals
-            ppl: 0.9756
+            ppl: 0.30
             hiv:
               init: 0.00
               dx:
