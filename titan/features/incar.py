@@ -68,6 +68,8 @@ class Incar(base_feature.BaseFeature):
         args:
             model: the instance of TITAN currently being run
         """
+        was_incarcerated = self.active
+        was_on_treatment = self.agent.haart.active
         hiv_bool = self.agent.hiv.active  # type: ignore[attr-defined]
 
         if hiv_bool:
@@ -128,6 +130,25 @@ class Incar(base_feature.BaseFeature):
                         self.agent.haart.adherent = model.run_random.random() < self.agent.location.params.incar.haart.adherence  # type: ignore[attr-defined]
                         # Add agent to HAART class set, update agent params
                         self.agent.haart.active = True  # type: ignore[attr-defined]
+
+        if model.params.features.haart and (
+            model.pop.incarceration_edges_enabled()
+            or self.agent.location.params.haart.healthcare.enabled
+        ):
+            # Prison enrollment/release also needs to update HAART's population counts.
+            treatment = self.agent.haart
+            if treatment.active and not was_on_treatment:
+                treatment.ever = True
+                treatment.add_agent(self.agent)
+            elif was_on_treatment and not treatment.active:
+                treatment.remove_agent(self.agent)
+
+        if model.pop.incarceration_edges_enabled():
+            if self.active and not was_incarcerated:
+                model.pop.suspend_relationships(self.agent)
+            elif was_incarcerated and not self.active:
+                # Restore eligible contacts together after all agents update this month.
+                model.pop.update_partnerability(self.agent)
 
     def set_stats(self, stats: Dict[str, int], time: int):
         if self.release_time == time:
