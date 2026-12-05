@@ -64,6 +64,10 @@ class Agent:
 
         self.sex_role = "versatile"
 
+        self.hospital_distance = 0.0
+        self.ses = 0.5
+        
+        
         # agent-partner params
         self.relationships: Set[Relationship] = set()
         self.partners: Dict[str, Set] = {}
