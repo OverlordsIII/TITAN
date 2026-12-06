@@ -35,10 +35,15 @@ TRANSMISSION, TESTING, TREATMENT  TITAN of 2019-2020 (the base model the paper c
     there as the proportion of diagnosed enrolled on ART); 40.5% adherent (level 5), others level
     1-4. This gives the published 2.9% of time with most infected treated in runs of 20+ cases.
   - Syringe services, partner tracing, PrEP, incarceration and vaccines are off.
+  - Responses (--response): "switch" is the paper's 7.3% testing after the alert (default);
+    "ring" tests at --test-base until the alert, then
+    3.4% plus 50% / 20% / 8% a month for people 1 / 2 / 3 ties from anyone diagnosed (with
+    --test-base 0.008, a hidden phase before the alert); "none" keeps testing at --test-base.
 
 TITAN's own code is not edited: HIV.get_transmission_probability, HAART.initiate and
 Injection.get_num_acts are replaced at import time; TITAN.make_agent_zero is wrapped to record the
-initial case. check_titan_defaults confirms every other setting relied on.
+initial case, and HIV.update_agent to set per-agent testing for the ring response.
+check_titan_defaults confirms every other setting relied on.
 """
 import argparse
 import csv
@@ -79,6 +84,8 @@ assert Path(titan.__file__).resolve().is_relative_to(REPO), titan.__file__
 
 MONTHS = 60
 TEST_BASE, TEST_ALERT, ALERT_DIAGNOSES = 0.034, 0.073, 10
+RING = (0.50, 0.20, 0.08)  # ring response: monthly testing at 1, 2, 3 ties from a diagnosed person
+RESPONSES = ("switch", "ring", "none")  # switch: 7.3% testing after the alert
 SHARED_FRACTION, SEX_ACTS = 0.34, 13.0
 ART_CAP = {"HM": 0.41, "HF": 0.47}
 ART_ADHERENT = 0.405
@@ -168,10 +175,26 @@ def _make_agent_zero(self):
 
 TITAN.make_agent_zero = _make_agent_zero
 
+_titan_hiv_update = HIV.update_agent
+
+
+def _hiv_update(self, model):
+    """TITAN's monthly HIV update; the ring response sets some agents' testing rate this month."""
+    frequency = getattr(model, "ring_frequency", {}).get(self.agent.id)
+    if frequency is None:
+        return _titan_hiv_update(self, model)
+    month = model.calibration.test_frequency
+    model.calibration.test_frequency = frequency
+    _titan_hiv_update(self, model)
+    model.calibration.test_frequency = month
+
+
+HIV.update_agent = _hiv_update
+
 
 # ---------------------------------------------------------------- parameters
 @lru_cache(maxsize=None)
-def base_params(injection_acts):
+def base_params(injection_acts, test_base=TEST_BASE):
     """The Scott County setting with the paper's Methods and the recovered rules."""
     strata = {}
     for sex, share in [("HM", 0.577), ("HF", 0.423)]:
@@ -181,7 +204,7 @@ def base_params(injection_acts):
             "drug_type": {
                 group: {
                     "ppl": fraction,
-                    "hiv": {"init": 0.0, "dx": {"prob": TEST_BASE}},
+                    "hiv": {"init": 0.0, "dx": {"prob": test_base}},
                     "haart": {"cap": ART_CAP[sex], "adherence": {"prob": ART_ADHERENT}},
                 }
                 for group, fraction in [("Inj", 0.847), ("None", 0.153)]
@@ -228,9 +251,9 @@ def base_params(injection_acts):
             )
 
 
-def make_model(seed, injection_acts):
+def make_model(seed, injection_acts, test_base=TEST_BASE):
     """An empty TITAN model (no agents, so TITAN forms no ties) with seeded generators."""
-    params = deepcopy(base_params(injection_acts))
+    params = deepcopy(base_params(injection_acts, test_base))
     params.model.num_pop = 0
     params.model.seed.ppl = seed
     params.model.seed.run = seed + 1_000_000_000
@@ -241,7 +264,7 @@ def make_model(seed, injection_acts):
     return TITAN(params)
 
 
-def check_titan_defaults(params):
+def check_titan_defaults(params, test_base=TEST_BASE):
     """Fail if a TITAN setting relied on above is not the one in use."""
     f = params.features
     assert f.static_network and f.haart and f.agent_zero
@@ -278,7 +301,7 @@ def check_titan_defaults(params):
         assert stratum.safe_sex.Sex.prob == stratum.safe_sex.SexInj.prob == 0.0
         assert stratum.injection.unsafe_prob == SHARED_FRACTION
         for group in stratum.drug_type.values():
-            assert group.hiv.init == 0 and group.hiv.dx.prob == TEST_BASE
+            assert group.hiv.init == 0 and group.hiv.dx.prob == test_base
             assert (
                 group.haart.cap == ART_CAP[sex]
                 and group.haart.adherence.prob == ART_ADHERENT
@@ -370,14 +393,22 @@ def network_for(seed):
     return net.build(np.random.default_rng([seed, NETWORK_STREAM]), _steps())
 
 
+def ring_frequency(graph, test_base):
+    """Testing multipliers this month for people 1-3 ties from anyone diagnosed."""
+    diagnosed = {a.id for a in HIV.agents if a.hiv.dx}
+    distance = nx.multi_source_dijkstra_path_length(graph, diagnosed, cutoff=len(RING))
+    return {i: max(TEST_BASE, RING[d - 1]) / test_base for i, d in distance.items() if d}
+
+
 def simulate(job):
     """One run on an accepted network: TITAN agents and ties, agent zero, 60 months."""
-    seed, injection_acts, describe = job
+    seed, injection_acts, describe, response, test_base = job
+    assert response in RESPONSES
     network = network_for(seed)
     assert network.accepted
     people, edges = network.people, network.edges
-    model = make_model(seed, injection_acts)
-    check_titan_defaults(model.params)
+    model = make_model(seed, injection_acts, test_base)
+    check_titan_defaults(model.params, test_base)
     model.params.hiv.dx.risk_reduction.sex = (
         0.0  # 2019: diagnosis does not change condom use
     )
@@ -429,7 +460,12 @@ def simulate(job):
         while model.time < MONTHS:
             diagnosed = sum(a.hiv.dx for a in HIV.agents)
             alert = diagnosed >= ALERT_DIAGNOSES
-            model.calibration.test_frequency = TEST_ALERT / TEST_BASE if alert else 1.0
+            switch = alert and response == "switch"  # the alert is recorded either way
+            ring = alert and response == "ring"
+            model.calibration.test_frequency = (
+                TEST_ALERT / test_base if switch else TEST_BASE / test_base if ring else 1.0
+            )
+            model.ring_frequency = ring_frequency(graph, test_base) if ring else {}
             model.time += 1
             if alert and not alert_month:
                 alert_month = model.time
@@ -448,6 +484,8 @@ def simulate(job):
         ii_id=ii,
         majority_treated_months=treated_major,
         majority_diagnosed_months=diagnosed_major,
+        response=response,
+        test_base=test_base,
     )
     if not describe:
         return row
@@ -540,7 +578,18 @@ def main():
         "--acts", type=float, help="skip calibration and use this value"
     )
     parser.add_argument("--out", type=Path, default=HERE / "output")
+    parser.add_argument(
+        "--response",
+        choices=RESPONSES,
+        default="switch",
+        help="after ten diagnoses: raise testing (switch), "
+        "test by distance from diagnosed people (ring; --test-base 0.008 adds a hidden phase), or nothing",
+    )
+    parser.add_argument(
+        "--test-base", type=float, default=TEST_BASE, help="routine monthly testing"
+    )
     args = parser.parse_args()
+    scenario = (args.response, args.test_base)
     args.out.mkdir(parents=True, exist_ok=True)
     _quiet()
     os.environ["PYTHONHASHSEED"] = "0"  # inherited by the spawned workers
@@ -557,7 +606,7 @@ def main():
     ) as pool:
 
         def cases_at(acts):
-            jobs = [(s, acts, False) for s in calibration_seeds]
+            jobs = [(s, acts, False, *scenario) for s in calibration_seeds]
             return [
                 r["cases_including_initial"]
                 for r in pool.map(simulate, jobs, chunksize=4)
@@ -607,7 +656,7 @@ def main():
             print(f"Calibration selected {chosen}", flush=True)
         else:
             acts = args.acts
-        jobs = [(s, acts, True) for s in seeds]
+        jobs = [(s, acts, True, *scenario) for s in seeds]
         runs = list(pool.map(simulate, jobs, chunksize=4))
     final = summarize(acts, [r["cases_including_initial"] for r in runs], 0)
     print(f"Evaluation {final}", flush=True)
