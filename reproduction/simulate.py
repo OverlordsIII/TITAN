@@ -271,6 +271,29 @@ def network_metrics(graph, components):
                 transitivity=nx.transitivity(largest))
 
 
+def measure_population_network(pop) -> dict:
+    """Compute Table 2 metrics at t = 60 (Last Timestep)"""
+    G = nx.Graph()
+    for agent in pop.all_agents:
+        G.add_node(agent.id)
+    for rel in pop.relationships:
+        G.add_edge(rel.agent1.id, rel.agent2.id)
+
+    components = [c for c in nx.connected_components(G) if len(c) > 1]
+    base = {
+        "people": sum(map(len, components)),
+        "ties": G.number_of_edges(),
+    }
+    if components and len(max(components, key=len)) > 2:
+        base.update(network_metrics(G, components))
+    else:
+        base.update(
+            components=0, main_size=0, density=0.0, betweenness=0.0,
+            distance=0.0, diameter=0, centralization=0.0, two_core=0.0, transitivity=0.0,
+        )
+    return {f"{k}_t60": v for k, v in base.items()}     
+## Richard: This method builds a graph object from TITAN's state. It then calculates all network metrics. This method is called at t=60 so we can compare the starting network metrics to the ending ones.
+
 def typed_degree(edges, node):
     counts = dict.fromkeys(net.TIE_TYPES, 0)
     for a, b, tie in edges:
@@ -405,7 +428,8 @@ def simulate(job):
                **{f"main_ties_{TIE_COLUMNS[t]}": main_typed[t] for t in net.TIE_TYPES},
                **initial_case_row(graph.subgraph(main).copy(), ii, edges, people[ii][1]),
                diagnosed=sum(a.hiv.dx for a in HIV.agents), alert_month=alert_month,
-               on_art=sum(a.haart.active for a in pop.all_agents))
+               on_art=sum(a.haart.active for a in pop.all_agents),
+               **measure_population_network(pop),) # Richard: This records the t=60 Table 2 network metrics. When ran, these metrics will appear in the runs.csv output.)
     return row
 
 
