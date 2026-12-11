@@ -30,7 +30,14 @@ PYTHONHASHSEED=0 python simulate.py --workers 16 --rules inferred --out output/i
 python compare.py output/inferred/runs.csv --out output/inferred/comparison
 ```
 
-`compare.py` also compares the runs with the authors' own 1,000 runs when `data/authors_runs.csv` is present (`output/comparison/authors_*.csv`). That file is written from a clone of the authors' repository with `python data/extract_authors.py /path/to/scott-county-scripts`.
+The [authors' repository](https://github.com/alyson-singleton/scott-county-scripts) is the source for their per-run data. To compare against their 1,000 published runs, clone it outside this repository and generate the local reference table before running `compare.py` or the notebook:
+
+```sh
+git clone https://github.com/alyson-singleton/scott-county-scripts /path/to/scott-county-scripts
+python data/extract_authors.py /path/to/scott-county-scripts
+```
+
+Git ignores the generated `data/authors_runs.csv`. Without it, `compare.py` skips the optional per-run comparisons but still checks the published figures and tables.
 
 `simulate.py` imports `titan` from this repository. Results are deterministic for a given seed.
 
@@ -48,7 +55,7 @@ python compare.py output/inferred/runs.csv --out output/inferred/comparison
 | `data/figure_s4_s6_curves.csv` | The authors' 2,000 simulated degree curves, extracted from the vector Figures S4–S6. |
 | `data/figure_s7.csv`, `data/table2.csv` | Figure S7 histogram (exact, from the vector figure) and Table 2. |
 | `data/figure3_4_lines.csv` | The 12 regression lines of Figures 3 and 4, digitized. |
-| `data/authors_runs.csv` | The authors' 2,000 runs: seeds, published flag, outcome, network measures, initial infection ([`data/extract_authors.py`](data/extract_authors.py), from their December 2026 release). |
+| [Authors' per-run dataset](https://github.com/alyson-singleton/scott-county-scripts/tree/master/02_analysis_dataset) | Seeds, publication flags, outcomes and network measures for all 2,000 runs. [`data/extract_authors.py`](data/extract_authors.py) prepares the local reference table. |
 | `output/` | Calibration, the 1,000 runs, comparison tables; `output/inferred/` the same under the inferred rules. |
 | `previous_version/` | The earlier reproduction (scripts, notebook and outputs) for comparison. |
 | `authors_model/` | The authors' parameter file on their 2,000 networks in TITAN v1.2.2, compared with their runs month by month; `simulate.py`'s port of the authors' rules against v1.2.2; this reproduction's model on the authors' networks; this reproduction's networks under the authors' rules ([README](authors_model/README.md)). |
@@ -108,7 +115,7 @@ The authors' parameter file (`TITAN_parameters_final_run.yml`), their analysis d
 | ART | Capped at 41% (men) and 47% (women) of the diagnosed; 40.5% adherent | Capped at 70%; 40% adherent | ✗ |
 | ART statistic | More than half, months 1–60 | At least half, months 0–60 | ✗ (now the authors') |
 
-**What was read off the figures.** The authors' per-run data ([`data/authors_runs.csv`](data/authors_runs.csv)) confirm the extraction: every curve value taken from the vector Figures S4–S6 equals the authors' degree counts in all 2,000 runs (values clipped at the top of the plots excepted); their 1,000 outcomes, binned at the extracted Figure S7 edges, give the published counts except for 2 runs that sit on a bin edge; the 12 digitized regression lines are within 0.05 standard errors of the authors' exact OLS slopes, except transitivity (1,700 against 2,157, SE 697).
+**What was read off the figures.** The [authors' per-run data](https://github.com/alyson-singleton/scott-county-scripts/tree/master/02_analysis_dataset) confirm the extraction: every curve value taken from the vector Figures S4–S6 equals the authors' degree counts in all 2,000 runs (values clipped at the top of the plots excepted); their 1,000 outcomes, binned at the extracted Figure S7 edges, give the published counts except for 2 runs that sit on a bin edge; the 12 digitized regression lines are within 0.05 standard errors of the authors' exact OLS slopes, except transitivity (1,700 against 2,157, SE 697).
 
 **This reproduction against the authors' runs** (`output/comparison/authors_*.csv`: the authors' 1,000 published runs rather than their printed summaries). All 15 network measures (agents with a tie, ties, Table 2, and the initial infection's degree, betweenness and eccentricity) have the authors' distribution (KS p ≥ 0.06) except transitivity (p = 0.048; mean 0.0247 against 0.0250). Of the 12 slopes, 11 are within |z| < 2 of the authors' exact slopes; main component size is at z = 2.1. The outbreak sizes have the authors' distribution (KS p = 0.65), and every outbreak statistic is within |z| < 1.9 except the largest outbreak (283 against 273, z = 2.5). Under the inferred rules: KS p = 0.40, and the half-treated share in runs below 20 at z = 4.3.
 

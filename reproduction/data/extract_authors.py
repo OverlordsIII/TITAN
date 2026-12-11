@@ -1,6 +1,6 @@
 """Per-run reference data from the authors' replication files (released December 2026).
 
-Input: a clone of https://github.com/alyson-singleton/scott-county-scripts (commit 6d2b3cb).
+Input: a clone of https://github.com/alyson-singleton/scott-county-scripts (original comparisons: commit 6d2b3cb).
 Output: data/authors_runs.csv, one row per run of the authors' final 2,000, with this
 reproduction's column names:
 
@@ -56,6 +56,8 @@ COLUMNS = {
 
 
 def edgelist_stem(run_id):
+    if run_id == "-_kf803m":  # upstream corrected the ID, not the edgelist filename
+        return "_kf803m"
     stripped = run_id.lstrip("-")
     return "_" * (len(run_id) - len(stripped)) + stripped
 
@@ -87,7 +89,7 @@ def main():
     out.insert(1, "edgelist", out.run_id.map(edgelist_stem))
     out["ii_in_main"] = out.ii_in_main.map({"yes": 1, "no": 0})
     edges = args.authors / "03_raw_model_outputs" / "network_edgelists_t0"
-    # run _kf803m_ (no seeds, no outputs) has the file _kf803m_Edgelist_t0.txt
+    # Older copies of the dataset used _kf803m_ for the same edgelist.
     files = {
         stem: edges / f"{stem}_Edgelist_t0.txt"
         if (edges / f"{stem}_Edgelist_t0.txt").exists()

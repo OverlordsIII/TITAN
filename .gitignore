@@ -35,3 +35,6 @@ profile.prof
 site/
 
 .DS_Store
+
+# Local extract from the authors' Scott County dataset
+/reproduction/data/authors_runs.csv

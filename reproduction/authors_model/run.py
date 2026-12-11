@@ -220,7 +220,9 @@ def simulate(job):
 
 
 def file_name(run_id):
-    """Edgelist file name of a run: leading '-' characters of the id became '_'."""
+    """Edgelist file stem in the authors' archive."""
+    if run_id == "-_kf803m":  # the corrected ID still uses _kf803m_Edgelist_t0.txt
+        return "_kf803m"
     stripped = run_id.lstrip("-")
     return "_" * (len(run_id) - len(stripped)) + stripped
 
@@ -272,7 +274,7 @@ def main():
         name = file_name(r["run_id"])
         seeds = (r["random_seed"], r["population_seed"])
         if not all(seeds):
-            # two dataset rows carry the filename form of the id and no seeds
+            # In the original data release two rows used filename IDs and lacked seeds.
             seeds = report_seeds(report).get(name)
             if seeds is None:
                 print(f"{r['run_id']}: no seeds or monthly output, skipped", flush=True)

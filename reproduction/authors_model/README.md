@@ -8,7 +8,7 @@ In December 2026 the authors released the files behind their final 2,000 runs ([
 - **PyPy.** TITAN v1.2.x runs under PyPy (its Dockerfile and `run_titan.py`), whose sets iterate in insertion order. With the authors' agent ids, CPython picks a different initial infection whenever a run's block of ids crosses a multiple of 2,048. Numbering each run's agents 0–439 restores the insertion order.
 - **Partner tracing from the 11th diagnosis.** In the authors' monthly reports, undiagnosed HIV-positive agents are diagnosed at 2.02% a month (the testing rate) while 10 or fewer people have been diagnosed. The rate rises only after the 11th diagnosis, to 2.3% and then 2.8%. `run.py` reads `diagnoses: 11` that way.
 - **Agent ids.** Each worker process numbered agents from 0, 440 per run, so a run's agents are the block of 440 ids, starting at a multiple of 440, that holds its edgelist.
-- **Data gaps.** Run `_kf803m_` has a network but no seeds and no monthly output, so 1,999 runs are simulated here. Run `--FsDrLC` appears in the dataset as `__FsDrLC` without seeds; they are read from the monthly report. The dataset flags 1,112 runs as passing the filter, `_kf803m_` included; the authors' README says 1,111.
+- **Two corrected run IDs.** The [authors' dataset](https://github.com/alyson-singleton/scott-county-scripts/tree/master/02_analysis_dataset) now lists `-_kf803m` and `--FsDrLC` under their true IDs, with both seeds. Our saved v1.2.2 results used commit `6d2b3cb`: we skipped the row then labeled `_kf803m_` because we could not match its seeds, and recovered the seeds for `__FsDrLC` from the monthly report. Those results therefore cover 1,999 runs. The [authors' selection notes](https://github.com/alyson-singleton/scott-county-scripts/blob/master/00_README.txt) explain the filter counts: 1,112 runs met the criteria, but the original R scripts missed `-_kf803m` because of its edgelist filename and selected the published 1,000 from 1,111.
 
 ## What `run.py` does
 
@@ -123,10 +123,11 @@ Every mean is within |z| < 1.5 of v1.2.2's, and diagnosed, on ART and months hal
 
 ## Run
 
-The authors' repository and TITAN v1.2.2 (a tag of this repository):
+To reproduce the saved results, use the historical data revision and TITAN v1.2.2 (a tag of this repository):
 
 ```sh
 git clone https://github.com/alyson-singleton/scott-county-scripts /path/to/scott-county-scripts
+git -C /path/to/scott-county-scripts checkout --detach 6d2b3cb
 mkdir -p /path/to/titan-v1.2.2 && git archive v1.2.2 | tar -x -C /path/to/titan-v1.2.2
 ```
 
@@ -150,6 +151,7 @@ python compare.py --authors /path/to/scott-county-scripts
 The other checks (about 7 minutes in all), with `T` and `A` the two paths above:
 
 ```sh
+python ../data/extract_authors.py "$A"             # local reference table for these checks
 python reproduction_rules.py --authors $A           # after ../simulate.py (reads ../output/runs.csv)
 python reproduction_rules.py --authors $A --rules inferred --out output/reproduction_rules_inferred
 python export_networks.py

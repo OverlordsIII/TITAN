@@ -93,7 +93,7 @@ def read_network(path):
 
 
 def edgelist(edges, stem):
-    """Run _kf803m_ (no seeds, no outputs) has the file _kf803m_Edgelist_t0.txt."""
+    """Allow the trailing underscore in the original dataset label _kf803m_."""
     path = edges / f"{stem}_Edgelist_t0.txt"
     return path if path.exists() else edges / f"{stem.rstrip('_')}_Edgelist_t0.txt"
 
