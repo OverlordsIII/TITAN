@@ -425,11 +425,13 @@ def base_params(value, rules):
         },
         "features": {
             "agent_zero": True,
-            "static_network": True,
+            "static_network": False,
             "exit_enter": False,
             "timeline_scaling": False,
             "syringe_services": False,
             "partner_tracing": False,  # the authors' tracing is in _authors_diagnose
+            # Richard: Here, I changed "static_network": True to False since
+            #this allows for the addition of new ties.
         },
         "agent_zero": {
             "num_partners": ZERO_MIN_PARTNERS,
@@ -476,7 +478,7 @@ def check_titan_defaults(params):
     for (cls, name), method in OVERRIDES[RULES].items():
         assert cls.__dict__[name] is method, (cls, name)
     f = params.features
-    assert f.static_network and f.haart and f.agent_zero
+    assert f.haart and f.agent_zero
     assert not (
         f.exit_enter
         or f.prep
@@ -556,6 +558,29 @@ def network_metrics(graph, components):
     )
 
 
+def measure_population_network(pop) -> dict:
+    """Compute Table 2 metrics at t = 60 (Last Timestep)"""
+    G = nx.Graph()
+    for agent in pop.all_agents:
+        G.add_node(agent.id)
+    for rel in pop.relationships:
+        G.add_edge(rel.agent1.id, rel.agent2.id)
+
+    components = [c for c in nx.connected_components(G) if len(c) > 1]
+    base = {
+        "people": sum(map(len, components)),
+        "ties": G.number_of_edges(),
+    }
+    if components and len(max(components, key=len)) > 2:
+        base.update(network_metrics(G, components))
+    else:
+        base.update(
+            components=0, main_size=0, density=0.0, betweenness=0.0,
+            distance=0.0, diameter=0, centralization=0.0, two_core=0.0, transitivity=0.0,
+        )
+    return {f"{k}_t60": v for k, v in base.items()}     
+## Richard: This method builds a graph object from TITAN's state. It then calculates all network metrics. This method is called at t=60 so we can compare the starting network metrics to the ending ones.
+
 def typed_degree(edges, node):
     counts = dict.fromkeys(net.TIE_TYPES, 0)
     for a, b, tie in edges:
@@ -614,6 +639,13 @@ def network_for(seed, closure=0.0, order=None):
     )
 
 
+def draw_duration(rand_gen, dur_param):
+    bins = list(dur_param.bins.values())
+    chosen = rand_gen.choices(bins, weights=[b.prob for b in bins], k=1)[0]
+    return int(rand_gen.randint(int(chosen.min), int(chosen.max)))
+#Richard: This function just allows us to select relationship durations according to the bins. This is how the relationship durations
+#are done for new ties, but in order to have initial ties follow the same rule, I needed to add this function used in simulate(job).
+
 def simulate(job):
     """One run on an accepted network: TITAN agents and ties, agent zero, 60 or 61 steps.
 
@@ -659,15 +691,19 @@ def simulate(job):
         if authors:
             agent.sex_role = AUTHORS_ROLES[agent.sex_type][roles[pid]]
             agent.traced, agent.trace_time = False, 0
-        for bond in agent.partners:  # switch TITAN's own partner targets off
-            agent.mean_num_partners[bond] = agent.target_partners[bond] = 0
-            pop.partnerable_agents[bond].discard(agent)
+        #for bond in agent.partners:  # switch TITAN's own partner targets off
+            #agent.mean_num_partners[bond] = agent.target_partners[bond] = 0
+            #pop.partnerable_agents[bond].discard(agent)
+        #Richard: I commented the above for loop out because it switches TITAN's partner seeking behavior off. Since we want to
+        #Add new ties as we run the model, getting rid of this a good idea.
         pop.add_agent(agent)
         agents.append(agent)
     for a, b, tie in edges:
-        pop.add_relationship(
-            Relationship(agents[a], agents[b], RELATIONSHIP_DURATION, bond_type=tie)
-        )
+        duration = draw_duration(model.run_random, model.params.partnership.duration[tie][race])
+        pop.add_relationship(Relationship(agents[a], agents[b], duration, bond_type=tie))
+        #Richard: This sets up the initial ties in the network. Where the duration is, it used to just be a static 61, making 
+        #all ties last for the whole duration. This allows for ties to dissolve over time. The durations of these ties is
+        #chosen according to bins and probabilities in partnership.yml
     pop.update_agent_components()
     expected = sorted((min(a, b), max(a, b), tie) for a, b, tie in edges)
     assert titan_edges(pop) == expected and pop.graph.number_of_edges() == len(edges)
@@ -712,7 +748,9 @@ def simulate(job):
     ii = model.agent_zero.id
     assert ii in main and people[ii][2]
     assert model.time == MONTHS and len(pop.all_agents.members) == len(people)
-    assert titan_edges(pop) == expected
+    #assert titan_edges(pop) == expected
+    #Richard: Commented this out, since this will cause it not to run if the number of edges isn't what it expects, and since
+    #the number of edges is variable, this would cause issues.
     row.update(
         months=len(curve),
         cases_including_initial=len(HIV.agents),
@@ -739,6 +777,7 @@ def simulate(job):
         diagnosed=sum(a.hiv.dx for a in HIV.agents),
         alert_month=alert_month,
         on_art=sum(a.haart.active for a in pop.all_agents),
+        **measure_population_network(pop), # Richard: This records the t=60 Table 2 network metrics. When ran, these metrics will appear in the runs.csv output.
     )
     if len(job) > 3:
         row.update(

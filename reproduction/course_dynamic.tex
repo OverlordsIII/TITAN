@@ -1,0 +1,119 @@
+% This file was created with matplot2tikz v0.5.4.
+\begin{tikzpicture}
+
+\definecolor{darkgray176}{RGB}{176,176,176}
+\definecolor{saddlebrown1547110}{RGB}{154,71,10}
+\definecolor{teal8103132}{RGB}{8,103,132}
+
+\begin{axis}[
+height=4.2cm,
+legend cell align={left},
+legend style={fill opacity=0.8, draw opacity=1, text opacity=1, draw=none},
+tick align=outside,
+tick pos=left,
+title={Outbreak Size Distribution: Dynamic vs. Static Network},
+width=0.45\linewidth,
+x grid style={darkgray176},
+xlabel={Cumulative infections over five years},
+xmin=-21.47935, xmax=293.50235,
+xtick style={color=black},
+y grid style={darkgray176},
+ylabel={Simulation runs},
+ymin=0, ymax=193.2,
+ytick style={color=black}
+]
+\path [draw=teal8103132, line width=0.88pt]
+(axis cs:-7.162,0)
+--(axis cs:-7.162,184)
+--(axis cs:7.162,184)
+--(axis cs:7.162,45)
+--(axis cs:21.486,45)
+--(axis cs:21.486,28)
+--(axis cs:35.783,28)
+--(axis cs:35.783,36)
+--(axis cs:50.107,36)
+--(axis cs:50.107,22)
+--(axis cs:64.431,22)
+--(axis cs:64.431,17)
+--(axis cs:78.755,17)
+--(axis cs:78.755,25)
+--(axis cs:93.053,25)
+--(axis cs:93.053,27)
+--(axis cs:107.377,27)
+--(axis cs:107.377,42)
+--(axis cs:121.701,42)
+--(axis cs:121.701,33)
+--(axis cs:135.998,33)
+--(axis cs:135.998,33)
+--(axis cs:150.322,33)
+--(axis cs:150.322,57)
+--(axis cs:164.646,57)
+--(axis cs:164.646,56)
+--(axis cs:178.97,56)
+--(axis cs:178.97,88)
+--(axis cs:193.267,88)
+--(axis cs:193.267,71)
+--(axis cs:207.591,71)
+--(axis cs:207.591,74)
+--(axis cs:221.915,74)
+--(axis cs:221.915,77)
+--(axis cs:236.212,77)
+--(axis cs:236.212,51)
+--(axis cs:250.536,51)
+--(axis cs:250.536,21)
+--(axis cs:264.861,21)
+--(axis cs:264.861,13)
+--(axis cs:279.185,13)
+--(axis cs:279.185,0);
+\addlegendimage{line legend, draw=teal8103132, line width=0.88pt}
+\addlegendentry{Static Recreation}
+
+\path [draw=saddlebrown1547110, line width=0.88pt]
+(axis cs:-7.162,0)
+--(axis cs:-7.162,122)
+--(axis cs:7.162,122)
+--(axis cs:7.162,28)
+--(axis cs:21.486,28)
+--(axis cs:21.486,21)
+--(axis cs:35.783,21)
+--(axis cs:35.783,17)
+--(axis cs:50.107,17)
+--(axis cs:50.107,20)
+--(axis cs:64.431,20)
+--(axis cs:64.431,17)
+--(axis cs:78.755,17)
+--(axis cs:78.755,21)
+--(axis cs:93.053,21)
+--(axis cs:93.053,17)
+--(axis cs:107.377,17)
+--(axis cs:107.377,18)
+--(axis cs:121.701,18)
+--(axis cs:121.701,22)
+--(axis cs:135.998,22)
+--(axis cs:135.998,31)
+--(axis cs:150.322,31)
+--(axis cs:150.322,26)
+--(axis cs:164.646,26)
+--(axis cs:164.646,34)
+--(axis cs:178.97,34)
+--(axis cs:178.97,44)
+--(axis cs:193.267,44)
+--(axis cs:193.267,49)
+--(axis cs:207.591,49)
+--(axis cs:207.591,58)
+--(axis cs:221.915,58)
+--(axis cs:221.915,64)
+--(axis cs:236.212,64)
+--(axis cs:236.212,88)
+--(axis cs:250.536,88)
+--(axis cs:250.536,78)
+--(axis cs:264.861,78)
+--(axis cs:264.861,86)
+--(axis cs:279.185,86)
+--(axis cs:279.185,0);
+\addlegendimage{line legend, draw=saddlebrown1547110, line width=0.88pt}
+\addlegendentry{Dynamic Network}
+
+\end{axis}
+
+\end{tikzpicture}
