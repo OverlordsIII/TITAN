@@ -1,11 +1,3 @@
-"""Hospital-only experiment on Junye's accepted networks.
-
-Run from the repository root:
-    python hospital_proximity_extension/run.py --runs 10 --workers 4
-
-Both arms have incarceration off. No files in titan/ or reproduction/ are edited.
-"""
-
 import argparse
 import csv
 import multiprocessing as mp
@@ -25,7 +17,6 @@ from access import assign_access  # noqa: E402
 
 
 def network_snapshot(pop):
-    """Use Junye's definition of each metric on the final active graph."""
     g = nx.Graph()
     g.add_nodes_from(a.id for a in pop.all_agents)
     g.add_edges_from((rel.agent1.id, rel.agent2.id) for rel in pop.relationships)
@@ -47,7 +38,6 @@ def care_counts(agents):
 
 
 def by_distance(pop, seed, scenario):
-    """Keep counts and denominators so distance groups can be pooled across seeds."""
     bins = [[] for _ in range(5)]
     for a in pop.all_agents:
         bins[min(4, int(a.hospital_distance // 10))].append(a)
