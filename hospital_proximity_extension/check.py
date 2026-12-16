@@ -1,5 +1,3 @@
-"""Run with python hospital_proximity_extension/check.py from the repository root."""
-
 import csv
 from pathlib import Path
 import unittest
