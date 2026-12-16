@@ -1,11 +1,8 @@
-"""Hospital proximity and SES assumptions from the team's original extension.yml."""
-
 import random
 from copy import deepcopy
 
 from titan.features.haart import HAART
 
-# Illustrative assumptions, not measured distances or individual Scott County data.
 MAX_DISTANCE_KM = 50.0
 DISTANCE_SCALE_KM = 20.0
 MIN_SES_ACCESS = 0.25
@@ -20,7 +17,6 @@ def access_score(km, ses):
 
 
 def assign_access(pop, seed, enabled):
-    """Generate identical synthetic profiles for both arms, independent of TITAN's RNG."""
     rng = random.Random(seed + 1000)
     for a in sorted(pop.all_agents, key=lambda x: x.id):
         a.hospital_distance = rng.uniform(0.0, MAX_DISTANCE_KM)
@@ -32,7 +28,6 @@ def assign_access(pop, seed, enabled):
 
 
 class HospitalTreatment(HAART):
-    """Keep Junye's ART coverage caps and treatment levels, adding access effects."""
 
     def initiate(self, rand_gen, haart_params, init_or_prob):
         # TITAN checks the sex-specific coverage cap before calling this method.
