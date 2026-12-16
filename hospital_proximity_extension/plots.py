@@ -1,5 +1,3 @@
-"""Plot the hospital comparison and simulated distance groups."""
-
 import argparse
 from pathlib import Path
 
